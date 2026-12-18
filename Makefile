@@ -30,8 +30,9 @@ APP_IDENTIFIER_PREFIX ?= $(TEAM_ID).
 
 .PHONY: test build app sign verify release-zip reinstall run clean
 
+# Tests use the shared database, so point the home folder away from the real app's data.
 test:
-	swift test
+	CFFIXED_USER_HOME=$(abspath $(BUILD_DIR)/test-home) swift test
 
 build:
 	swift package resolve
