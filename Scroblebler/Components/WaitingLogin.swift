@@ -12,30 +12,41 @@ struct WaitingLogin: View {
         case generatingToken
         case waitingForLogin
         case finishingUp
+        case failed(String)
     }
+    let service: ScrobbleService
     @Binding var status: Status
     var onCancel: () -> ()
     
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Login on Last.fm")
+                Text("Login on \(service.displayName)")
                     .font(.headline)
                 HStack(spacing: 10) {
-                    ActivityIndicator()
                     switch status {
                     case .generatingToken:
+                        ActivityIndicator()
                         Text("Preparing to Login...")
                     case .waitingForLogin:
+                        ActivityIndicator()
                         Text("Waiting for login completion on your browser")
                     case .finishingUp:
+                        ActivityIndicator()
                         Text("Finishing up...")
+                    case .failed(let message):
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundColor(.orange)
+                        Text("Login failed: \(message)")
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 HStack {
                     Spacer()
-                    Button("Cancel") {
-                        onCancel()
+                    if case .failed = status {
+                        Button("Close") { onCancel() }
+                    } else {
+                        Button("Cancel") { onCancel() }
                     }
                 }
             }
@@ -48,6 +59,6 @@ struct WaitingLogin: View {
 
 struct WaitingLogin_Previews: PreviewProvider {
     static var previews: some View {
-        WaitingLogin(status: .constant(.generatingToken), onCancel: {})
+        WaitingLogin(service: .lastfm, status: .constant(.generatingToken), onCancel: {})
     }
 }

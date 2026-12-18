@@ -66,6 +66,30 @@ class ScrobbleManager: ObservableObject {
         )
     }
 
+    /// Polls until the user approves the token in the browser, then saves the credentials.
+    /// Throws when the service refuses the token, or CancellationError when the task is cancelled.
+    func waitForAuthentication(service: ScrobbleService, token: String, pollInterval: UInt64 = 2_000_000_000) async throws -> ServiceCredentials {
+        while true {
+            try await Task.sleep(nanoseconds: pollInterval)
+            do {
+                let credentials = try await completeAuthentication(service: service, token: token)
+                try Task.checkCancellation()
+                await MainActor.run {
+                    Defaults.shared.addOrUpdateCredentials(credentials)
+                    if Defaults.shared.mainServicePreference == nil {
+                        Defaults.shared.mainServicePreference = service
+                    }
+                }
+                return credentials
+            } catch LastFmClient.Error.apiError(14, _) {
+                continue // Not approved yet
+            } catch {
+                try Task.checkCancellation() // A request cut short by cancelling is not a failure
+                throw error
+            }
+        }
+    }
+
     // MARK: - Web Client Setup (for Last.fm deletion)
 
     /// Setup Last.fm web client to enable scrobble deletion

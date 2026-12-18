@@ -16,6 +16,10 @@ class LibreFmClient: LastFmClient {
     override var authURL: String {
         "https://libre.fm/api/auth/"
     }
+
+    override var userURL: String {
+        "https://libre.fm/user/"
+    }
     
     override var linkColor: Color {
         Color(hue: 0.94, saturation: 0.60, brightness: 0.90)

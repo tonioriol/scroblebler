@@ -16,6 +16,7 @@ class LastFmClient: ObservableObject, ScrobbleClient {
 
     var baseURL: URL { URL(string: "https://ws.audioscrobbler.com/2.0/")! }
     var authURL: String { "https://www.last.fm/api/auth/" }
+    var userURL: String { "https://www.last.fm/user/" }
     var linkColor: Color { Color(hue: 0, saturation: 0.70, brightness: 0.75) }
 
     // Stored credentials (set during authentication)
@@ -64,14 +65,13 @@ class LastFmClient: ObservableObject, ScrobbleClient {
         let data = try await executeRequest(method: "auth.getSession", args: ["token": token])
         let result = try JSONDecoder().decode(AuthResponse.self, from: data)
 
-        let userInfoData = try await executeRequest(method: "user.getInfo", args: ["sk": result.session.key])
-        let userInfo = try JSONDecoder().decode(UserInfoResponse.self, from: userInfoData)
-
         // Store credentials
         self.username = result.session.name
         self.sessionKey = result.session.key
 
-        return (result.session.name, result.session.key, userInfo.user.url, result.session.subscriber == 1)
+        // Build the profile URL instead of calling user.getInfo: Last.fm refuses that call
+        // for API keys without Pro, and Libre.fm's answer lacks fields Last.fm sends.
+        return (result.session.name, result.session.key, userURL + result.session.name, result.session.subscriber == 1)
     }
 
     // Restore credentials (called when app restarts)
@@ -460,11 +460,11 @@ class LastFmClient: ObservableObject, ScrobbleClient {
             throw Error.unexpectedResponse
         }
 
+        // Libre.fm sends API errors with HTTP 200, Last.fm with 4xx.
+        if let apiError = try? JSONDecoder().decode(APIErrorResponse.self, from: data) {
+            throw Error.apiError(apiError.error, apiError.message)
+        }
         if httpResponse.statusCode >= 400 {
-            if httpResponse.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("application/json") ?? false,
-               let apiError = try? JSONDecoder().decode(APIErrorResponse.self, from: data) {
-                throw Error.apiError(apiError.error, apiError.message)
-            }
             throw Error.httpError(data, httpResponse)
         }
 
@@ -500,6 +500,16 @@ class LastFmClient: ObservableObject, ScrobbleClient {
         return str.replacingOccurrences(of: "\n", with: "\r\n")
             .addingPercentEncoding(withAllowedCharacters: allowed)!
             .replacingOccurrences(of: " ", with: "+")
+    }
+}
+
+extension LastFmClient.Error: LocalizedError {
+    var errorDescription: String? {
+        switch self {
+        case .apiError(_, let message): return message
+        case .httpError(_, let response): return "The server answered with HTTP \(response.statusCode)."
+        default: return "The server sent an unexpected response."
+        }
     }
 }
 

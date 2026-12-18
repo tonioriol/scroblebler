@@ -7,6 +7,7 @@ struct MainView: View {
     @ObservedObject private var listenStore = ListenStore.shared
     @State private var showProfileView = false
     @State private var loginService: ScrobbleService?
+    @State private var loginTask: Task<Void, Never>?
     @State private var tokenInput = ""
     @State private var passwordInput = ""
     @State private var showPasswordSheet = false
@@ -168,9 +169,9 @@ struct MainView: View {
         .animation(.spring(response: 0.5, dampingFraction: 0.75), value: showProfileView)
         .sheet(isPresented: Binding(
             get: { loginService != nil && loginService != .listenbrainz },
-            set: { if !$0 { loginService = nil } }
+            set: { if !$0 { cancelServiceLogin() } }
         )) {
-            WaitingLogin(status: $loginState, onCancel: { loginService = nil })
+            WaitingLogin(service: loginService ?? .lastfm, status: $loginState, onCancel: { cancelServiceLogin() })
         }
         .sheet(isPresented: Binding(
             get: { loginService == .listenbrainz },
@@ -418,7 +419,7 @@ struct MainView: View {
                         onLogin: {
                             loginService = service
                             loginState = .generatingToken
-                            Task { await doServiceLogin(service: service) }
+                            loginTask = Task { await doServiceLogin(service: service) }
                         },
                         onLogout: {
                             defaults.removeCredentials(for: service)
@@ -868,48 +869,30 @@ struct MainView: View {
         }
     }
 
+    private func cancelServiceLogin() {
+        loginTask?.cancel()
+        loginTask = nil
+        loginService = nil
+    }
+
     private func doServiceLogin(service: ScrobbleService) async {
         guard service != .listenbrainz else { return }
 
-        let token: String
-        let targetURL: URL
+        let credentials: ServiceCredentials
         do {
-            (token, targetURL) = try await serviceManager.authenticate(service: service)
+            let (token, targetURL) = try await serviceManager.authenticate(service: service)
             NSWorkspace.shared.open(targetURL)
+            await MainActor.run { loginState = .waitingForLogin }
+            credentials = try await serviceManager.waitForAuthentication(service: service, token: token)
+        } catch is CancellationError {
+            return
         } catch {
-            await MainActor.run { loginService = nil }
-            Logger.error("Error preparing \(service.displayName) authentication: \(error)", log: Logger.authentication)
+            Logger.error("Error during \(service.displayName) authentication: \(error)", log: Logger.authentication)
+            await MainActor.run { loginState = .failed(error.localizedDescription) }
             return
         }
 
-        await MainActor.run { loginState = .waitingForLogin }
-
-        var credentials: ServiceCredentials?
-        while loginService != nil {
-            guard ((try? await Task.sleep(nanoseconds: 2_000_000_000)) != nil) else { return }
-            do {
-                credentials = try await serviceManager.completeAuthentication(service: service, token: token)
-                break
-            } catch LastFmClient.Error.apiError(14, _) {
-                continue
-            } catch {
-                await MainActor.run { loginService = nil }
-                Logger.error("Error during \(service.displayName) authentication: \(error)", log: Logger.authentication)
-                return
-            }
-        }
-
-        guard loginService != nil, let credentials = credentials else { return }
-
-        await MainActor.run {
-            loginState = .finishingUp
-            defaults.addOrUpdateCredentials(credentials)
-
-            // Auto-set as main if no main service configured
-            if defaults.mainServicePreference == nil {
-                defaults.mainServicePreference = service
-            }
-        }
+        await MainActor.run { loginState = .finishingUp }
 
         // Show the popover when auth succeeds
         if let appDelegate = NSApplication.shared.delegate as? AppDelegate,
