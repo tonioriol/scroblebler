@@ -6,8 +6,6 @@
 //
 
 import SwiftUI
-import AppKit
-import Combine
 
 struct ProgressBar: View {
     private let value: Double
@@ -16,16 +14,8 @@ struct ProgressBar: View {
     private let backgroundColor: Color
     private let foregroundColor: Color
     private let onSeek: ((Double) -> Void)?
-    @State private var animationMode: Animation?
     @State private var isDragging: Bool = false
     @State private var dragPosition: Double?
-    @State private var delayedAnimationTask: Task<Void, Never>?
-
-    private var popoverWillHidePublisher: AnyPublisher<Notification, Never> {
-        NotificationCenter.default
-            .publisher(for: NSNotification.Name("ScrobleblerWillHide"))
-            .eraseToAnyPublisher()
-    }
 
     init(value: Double,
          maxValue: Double,
@@ -59,7 +49,8 @@ struct ProgressBar: View {
                         )
                     )
                     .foregroundColor(self.foregroundColor)
-                    .animation(animationMode)
+                    // Watcher already interpolates playback. Never sweep from the last visible position.
+                    .transaction { $0.animation = nil }
             }
             .contentShape(Rectangle())
             .gesture(
@@ -67,7 +58,6 @@ struct ProgressBar: View {
                     .onChanged { gesture in
                         if onSeek != nil {
                             isDragging = true
-                            animationMode = nil
 
                             let width = geometryReader.size.width
                             guard width.isFinite, width > 0, maxValue.isFinite, maxValue > 0 else {
@@ -86,7 +76,6 @@ struct ProgressBar: View {
                             guard width.isFinite, width > 0, maxValue.isFinite, maxValue > 0 else {
                                 isDragging = false
                                 dragPosition = nil
-                                animationMode = .easeIn
                                 return
                             }
 
@@ -97,28 +86,9 @@ struct ProgressBar: View {
                         }
                         isDragging = false
                         dragPosition = nil
-                        animationMode = .easeIn
                     }
             )
         }
-        .onAppear {
-            // Avoid stacking delayed Tasks across repeated appear/disappear.
-            delayedAnimationTask?.cancel()
-            delayedAnimationTask = Task { @MainActor in
-                animationMode = nil
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-                guard !Task.isCancelled else { return }
-                animationMode = .easeIn
-            }
-        }
-        .onDisappear {
-            delayedAnimationTask?.cancel()
-            delayedAnimationTask = nil
-            animationMode = nil
-        }
-        .onReceive(popoverWillHidePublisher, perform: { _ in
-            animationMode = nil
-        })
     }
 
     private func progress(value: Double,
