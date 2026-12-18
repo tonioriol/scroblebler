@@ -31,3 +31,5 @@ log show --predicate 'subsystem == "com.tonioriol.scroblebler"' --info --debug -
 # Filter logs by keyword
 log show --predicate 'subsystem == "com.tonioriol.scroblebler"' --info --debug --last 5m 2>&1 | grep -i "backfill\|error\|scrobble"
 ```
+
+The launch commands above also kill the installed app, and the build shares its database (`~/Library/Application Support/Scroblebler`), preferences and Launch at Login, and activates itself on launch. To check UI without that, render the views in an off-screen `NSWindow` from a temporary, uncommitted test run under `CFFIXED_USER_HOME` (as `make test` does). Clicks only reach SwiftUI after `orderFrontRegardless()` at off-screen coordinates, which doesn't take focus.
