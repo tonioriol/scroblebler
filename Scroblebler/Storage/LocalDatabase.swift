@@ -5,13 +5,15 @@ class LocalDatabase {
     static let shared = LocalDatabase()
     private let dbQueue: DatabaseQueue
 
-    init() {
-        let path = FileManager.default
+    static var defaultPath: String {
+        FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Scroblebler")
             .appendingPathComponent("scroblebler.db")
             .path
+    }
 
+    init(path: String = LocalDatabase.defaultPath) {
         try? FileManager.default.createDirectory(
             atPath: (path as NSString).deletingLastPathComponent,
             withIntermediateDirectories: true

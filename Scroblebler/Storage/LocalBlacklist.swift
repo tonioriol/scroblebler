@@ -8,9 +8,11 @@ extension Notification.Name {
 /// Manages persistent blacklist for tracks that should never be scrobbled
 class LocalBlacklist {
     static let shared = LocalBlacklist()
-    private let db = LocalDatabase.shared
+    private let db: LocalDatabase
     
-    private init() {}
+    init(db: LocalDatabase = .shared) {
+        self.db = db
+    }
     
     private func notifyChange() {
         DispatchQueue.main.async {

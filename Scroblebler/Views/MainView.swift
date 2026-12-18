@@ -436,6 +436,8 @@ struct MainView: View {
                         } : nil
                     )
                 }
+
+                BlacklistedTracksView()
             }
             .padding(.horizontal)
             .padding(.top)

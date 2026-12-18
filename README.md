@@ -113,7 +113,7 @@ on their repository](https://github.com/lastfm/lastfm-desktop/blob/9ae84cf4ab204
 - [ ] Fix progress bar jumping UI, animation of bar screwing up when opening/closing app.
 - [x] Stop requesting images and stuff every time we click in the progress bar.
 - [ ] Fix UI for password request for Last.fm.
-- [ ] Display blacklisted tracks somewhere, otherwise we have no way of knowing which tracks were blacklisted.
+- [x] Display blacklisted tracks somewhere, otherwise we have no way of knowing which tracks were blacklisted.
 - [x] Auto-update.
 - [ ] Add macOS notification center alerts (for track change, for API failures...).
 - [ ] Show multiple playing sources in player.

@@ -56,7 +56,7 @@ class TestDatabase {
         )
 
         // Return new instance (will run migrations)
-        return LocalDatabaseInstance(path: url.path)
+        return LocalDatabase(path: url.path)
     }
 
     /// Create a temporary file-based database
@@ -64,29 +64,13 @@ class TestDatabase {
     static func createTemporary() -> (database: LocalDatabase, url: URL) {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString + ".db")
-        let db = LocalDatabaseInstance(path: url.path)
+        let db = LocalDatabase(path: url.path)
         return (db, url)
     }
 
     /// Clean up temporary database file
     static func cleanup(url: URL) {
         try? FileManager.default.removeItem(at: url)
-    }
-}
-
-// MARK: - LocalDatabase Test Instance
-
-/// Testable instance of LocalDatabase that doesn't use shared singleton
-private class LocalDatabaseInstance: LocalDatabase {
-    init(path: String) {
-        // Create directory if needed
-        let url = URL(fileURLWithPath: path)
-        let dir = url.deletingLastPathComponent()
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-
-        // Note: This is a workaround - actual LocalDatabase uses shared instance
-        // For E2E tests, we may need to use the shared instance and clean between tests
-        super.init()
     }
 }
 
