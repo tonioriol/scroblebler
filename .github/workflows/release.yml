@@ -48,7 +48,7 @@ jobs:
     needs: decide
     if: needs.decide.outputs.will_release == 'true'
     # Xcode 16.4 is the newest Xcode that builds for macOS 11.
-    runs-on: macos-15
+    runs-on: macos-15-intel
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
       NEXT_VERSION: ${{ needs.decide.outputs.next_version }}
