@@ -3,6 +3,28 @@ All notable changes to this project will be documented in this file.
 See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v1.3.0](https://github.com/tonioriol/scroblebler/compare/62d6d466c3285bc053920ae6617f60c8d63a88bc..v1.3.0) - 2026-12-24
+#### Features
+- (**blacklist**) list blacklisted tracks in the services panel - ([5d6e4a7](https://github.com/tonioriol/scroblebler/commit/5d6e4a7808c90fd714ffb58a29c23e087485025b)) - Toni Oriol
+#### Bug Fixes
+- (**auth**) keep polling Libre.fm and stop requiring user.getInfo so approved logins connect - ([ed64c7c](https://github.com/tonioriol/scroblebler/commit/ed64c7c7946882f214e56f0bc83ecc2a2bc87395)) - Toni Oriol
+- (**history**) import a service's history when it is switched back on - ([1439812](https://github.com/tonioriol/scroblebler/commit/14398121c429b15e2a8780bc6e9b47d653d0edf5)) - Toni Oriol
+- (**history**) import services added during an import and save unloves - ([ee1e6db](https://github.com/tonioriol/scroblebler/commit/ee1e6db59075b0f108e18aec221b0354d00c15ae)) - Toni Oriol
+- (**history**) import every page of each service and keep local loves - ([f8441e8](https://github.com/tonioriol/scroblebler/commit/f8441e87e582378bebf3c6d51dc1dd1eb4613828)) - Toni Oriol
+- (**lastfm**) keep the other services working when Last.fm requires Pro - ([676c285](https://github.com/tonioriol/scroblebler/commit/676c2852166b3b34be32b6b83beb1f20ce842916)) - Toni Oriol
+- (**progress**) remove delayed easing that replays stale progress on reopen - ([2aaca1f](https://github.com/tonioriol/scroblebler/commit/2aaca1fbda0a7f51b564a229eab82f06ed8b63da)) - Toni Oriol
+#### Documentation
+- explain how to check UI without touching the installed app - ([594e70f](https://github.com/tonioriol/scroblebler/commit/594e70fc4e71e9baa0e35e90abba779084a08deb)) - Toni Oriol
+- tick the progress bar jumping TODO - ([7f3d0c6](https://github.com/tonioriol/scroblebler/commit/7f3d0c6c3247e1f4378576681b24767c0ae109d0)) - Toni Oriol
+#### Tests
+- cover image_url migration for fresh, older and crashed databases - ([03fb051](https://github.com/tonioriol/scroblebler/commit/03fb05194c5f32b03cd612a2a7eebfde447de3b3)) - Toni Oriol
+- run tests against an isolated home so they never touch the real database - ([62d6d46](https://github.com/tonioriol/scroblebler/commit/62d6d466c3285bc053920ae6617f60c8d63a88bc)) - Toni Oriol
+#### Continuous Integration
+- (**release**) allow git's default Revert subjects in the conventional commit check - ([9c6f482](https://github.com/tonioriol/scroblebler/commit/9c6f4829aa7bd5122bd463110cc41a87522e9057)) - Toni Oriol
+- (**release**) build on macos-15-intel while arm64 runners are not picking up jobs - ([1b0c7ed](https://github.com/tonioriol/scroblebler/commit/1b0c7ed7139030d968544b47f356b44105887654)) - Toni Oriol
+
+- - -
+
 ## [v1.2.1](https://github.com/tonioriol/scroblebler/compare/ef91e026d2f0d27dfe54405b32bea5e639db14bc..v1.2.1) - 2026-10-12
 #### Bug Fixes
 - remove keychain-access-groups entitlement that kills the app at launch - ([ef91e02](https://github.com/tonioriol/scroblebler/commit/ef91e026d2f0d27dfe54405b32bea5e639db14bc)) - Toni Oriol
