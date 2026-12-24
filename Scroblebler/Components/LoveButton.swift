@@ -58,6 +58,12 @@ struct LoveButton: View {
                 }
             }
 
+            do {
+                try await listenStore.saveLoved(artist: artist, track: trackName, loved: newLovedValue)
+            } catch {
+                Logger.error("Failed to save loved state: \(error)", log: Logger.ui)
+            }
+
             // Sync with services (or queue for later if offline).
             await serviceManager.updateLoveAll(artist: artist, track: trackName, loved: newLovedValue)
         }

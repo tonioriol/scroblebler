@@ -199,7 +199,7 @@ enum ScrobbleService: String, CaseIterable, Codable, Identifiable {
     var displayName: String { rawValue }
 }
 
-struct ServiceCredentials: Codable {
+struct ServiceCredentials: Codable, Equatable {
     let service: ScrobbleService
     var token: String
     var username: String

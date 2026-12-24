@@ -58,10 +58,22 @@ class Defaults: ObservableObject {
             migrateLegacyCredentials()
         }
 
+        resetHistoryBackfillOnce()
+
         // Migrate blacklist from UserDefaults to SQLite
         Task {
             await migrateBlacklistToSQLite()
         }
+    }
+
+    /// Versions up to 1.2.1 could mark the history import complete without importing everything,
+    /// so import it once more. Listens we already have are merged, not duplicated.
+    private func resetHistoryBackfillOnce() {
+        guard defaults.bool(forKey: "historyBackfillReset") == false else { return }
+
+        historyBackfillComplete = false
+        historyBackfillLastSuccessAt = nil
+        defaults.set(true, forKey: "historyBackfillReset")
     }
 
     private func migrateBlacklistToSQLite() async {

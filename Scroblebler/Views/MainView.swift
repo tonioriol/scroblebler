@@ -228,6 +228,10 @@ struct MainView: View {
         .onChange(of: defaults.mainServicePreference) { _ in
             loadRecentTracks()
         }
+        .onChange(of: defaults.enabledServices) { _ in
+            backfillTask = nil
+            startHistoryBackfillIfNeeded()
+        }
         .onChange(of: serviceManager.lastBackfilledTrack) { event in
             guard let event = event else { return }
             handleBackfillEvent(event)
@@ -518,35 +522,42 @@ struct MainView: View {
         defaults.historyBackfillLastAttemptAt = Date.nowISO8601()
         defaults.historyBackfillLastError = nil
         isBackfillingHistory = true
+        let services = defaults.enabledServices
         backfillTask = Task {
-            defer {
-                Task { @MainActor in
-                    self.isBackfillingHistory = false
-                }
-            }
-
             do {
-                try await backfillAllHistory(limitPerPage: backfillPageSize)
-                defaults.historyBackfillLastSuccessAt = Date.nowISO8601()
+                let isComplete = try await backfillAllHistory(services: services, limitPerPage: backfillPageSize)
+                if services == defaults.enabledServices {
+                    defaults.historyBackfillComplete = isComplete
+                    defaults.historyBackfillLastSuccessAt = Date.nowISO8601()
+                }
                 defaults.historyBackfillLastError = nil
             } catch {
                 Logger.error("History backfill failed: \(error)", log: Logger.sync)
                 defaults.historyBackfillLastError = String(describing: error)
             }
+
+            isBackfillingHistory = false
+            if services != defaults.enabledServices {
+                // The user logged in or out meanwhile: run again for the current services.
+                backfillTask = nil
+                startHistoryBackfillIfNeeded()
+            }
         }
     }
 
-    /// Import+merge history from ALL enabled services, page-by-page, until we hit the beginning.
+    /// Import+merge history from `services`, page-by-page, until we hit the beginning.
     /// This runs in the background; the UI always reads from SQLite.
+    /// Returns whether every service was read to its end. False if Last.fm refused: its history
+    /// is still missing, so the next launch asks again.
     @MainActor
-    private func backfillAllHistory(limitPerPage: Int) async throws {
+    private func backfillAllHistory(services: [ServiceCredentials], limitPerPage: Int) async throws -> Bool {
         // Always fetch page 1 first to initialize ListenBrainz pagination state (max_ts).
-        var services = defaults.enabledServices
+        var services = services
         let enabledCount = services.count
         _ = try await importAndMergeHistoryPage(services: &services, page: 1, limit: limitPerPage)
 
         // Last.fm refused, and an earlier run already reached the end of the other services.
-        if services.count < enabledCount && defaults.historyBackfillLastSuccessAt != nil { return }
+        if services.count < enabledCount && defaults.historyBackfillLastSuccessAt != nil { return false }
 
         // Always walk from the start: the number of local listens says nothing about which pages
         // of each service were already imported. Listens we already have are merged, not duplicated.
@@ -562,10 +573,7 @@ struct MainView: View {
             }
 
             if fetchedCount < limitPerPage {
-                // Truly exhausted all remote pages — mark complete, unless Last.fm refused:
-                // its history is still missing, so the next launch asks again.
-                defaults.historyBackfillComplete = services.count == enabledCount
-                break
+                return services.count == enabledCount
             }
 
             page += 1

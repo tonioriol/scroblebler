@@ -85,7 +85,58 @@ final class HistoryBackfillTests: XCTestCase {
 
         defaults.addOrUpdateCredentials(librefm)
         defaults.mainServicePreference = .librefm
-        try await wait(for: "the import") { StubScrobbleAPI.detailedCalls.contains("libre.fm user.getRecentTracks 2") }
+        try await wait(for: "the import to end") { self.defaults.historyBackfillComplete }
+        XCTAssert(StubScrobbleAPI.detailedCalls.contains("libre.fm user.getRecentTracks 2"), "\(StubScrobbleAPI.detailedCalls)")
+    }
+
+    func testServiceAddedDuringAnImportIsImportedBeforeItCompletes() async throws {
+        defaults.serviceCredentials = [lastfm]
+        let track = ##"{"name":"Believe","artist":{"#text":"Cher"},"album":{"#text":"Believe"},"date":{"uts":"1700000000"}}"##
+        let fullPage = (status: 200, body: #"{"recenttracks":{"track":["# + Array(repeating: track, count: 50).joined(separator: ",") + "]}}")
+        StubScrobbleAPI.responses = [
+            "ws.audioscrobbler.com user.getRecentTracks": [fullPage, fullPage, recentTracks],
+            "libre.fm user.getRecentTracks": [recentTracks]
+        ]
+        showMainView()
+        try await wait(for: "page 2") { StubScrobbleAPI.detailedCalls.contains("ws.audioscrobbler.com user.getRecentTracks 2") }
+
+        defaults.addOrUpdateCredentials(librefm)
+
+        try await wait(for: "the import to end") { self.defaults.historyBackfillComplete }
+        XCTAssert(StubScrobbleAPI.detailedCalls.contains("libre.fm user.getRecentTracks 2"), "\(StubScrobbleAPI.detailedCalls)")
+    }
+
+    func testServiceAddedAfterAnImportIsImportedWithoutRelaunch() async throws {
+        defaults.serviceCredentials = [lastfm]
+        StubScrobbleAPI.responses = ["user.getRecentTracks": [recentTracks]]
+        showMainView()
+        try await wait(for: "the first import to end") { self.defaults.historyBackfillComplete }
+
+        defaults.addOrUpdateCredentials(librefm)
+
+        try await wait(for: "the second import to end") { self.defaults.historyBackfillComplete }
+        XCTAssert(StubScrobbleAPI.detailedCalls.contains("libre.fm user.getRecentTracks 2"), "\(StubScrobbleAPI.detailedCalls)")
+    }
+
+    func testUpgradeResetsTheCompletionStateOnce() {
+        UserDefaults.standard.removeObject(forKey: "historyBackfillReset")
+        defaults.historyBackfillComplete = true
+        defaults.historyBackfillLastSuccessAt = Date.nowISO8601()
+
+        XCTAssertFalse(Defaults().historyBackfillComplete)
+        XCTAssertNil(defaults.historyBackfillLastSuccessAt)
+
+        defaults.historyBackfillComplete = true
+        XCTAssertTrue(Defaults().historyBackfillComplete, "Later launches must keep it")
+    }
+
+    func testUnloveSurvivesAReload() async throws {
+        try await insert("Believe", at: 1_700_000_000, loved: true)
+
+        try await store.saveLoved(artist: "Cher", track: "Believe", loved: false)
+
+        let listen = try await store.findByTimestamp(artist: "Cher", track: "Believe", timestamp: 1_700_000_000)
+        XCTAssertEqual(listen?.loved, false)
     }
 
     func testAddingAServiceImportsItsHistory() {

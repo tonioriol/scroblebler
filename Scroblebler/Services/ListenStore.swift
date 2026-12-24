@@ -171,6 +171,16 @@ class ListenStore: ObservableObject {
         Logger.debug("Updated listen: \(listen.track) by \(listen.artist)", log: Logger.sync)
     }
 
+    /// Save the loved state of every listen of a track
+    func saveLoved(artist: String, track: String, loved: Bool) async throws {
+        _ = try await db.asyncWrite { db in
+            try Listen
+                .filter(Listen.Columns.artist.collating(.nocase) == artist)
+                .filter(Listen.Columns.track.collating(.nocase) == track)
+                .updateAll(db, Listen.Columns.loved.set(to: loved))
+        }
+    }
+
     /// Delete listen by ID
     func delete(id: Int64) async throws {
         _ = try await db.asyncWrite { db in

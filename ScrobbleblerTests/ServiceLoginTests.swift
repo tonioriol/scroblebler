@@ -12,7 +12,7 @@ final class StubScrobbleAPI: URLProtocol {
     static var detailedCalls: [String] = []
 
     override class func canInit(with request: URLRequest) -> Bool {
-        ["ws.audioscrobbler.com", "libre.fm"].contains(request.url?.host)
+        ["ws.audioscrobbler.com", "libre.fm", "mapper.listenbrainz.org"].contains(request.url?.host)
     }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
