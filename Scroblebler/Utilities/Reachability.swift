@@ -81,7 +81,7 @@ class Reachability: ObservableObject {
     }
 
     /// Execute a queued operation
-    private func executeOperation(_ operation: Operation) async throws {
+    func executeOperation(_ operation: Operation) async throws {
         switch operation {
         case .scrobble(_, let track, let services):
             for service in services {
@@ -99,12 +99,17 @@ class Reachability: ObservableObject {
                     Logger.error("No credentials for \(service.displayName)", log: Logger.sync)
                     continue
                 }
-                try await ScrobbleManager.shared.updateLove(
-                    credentials: creds,
-                    artist: artist,
-                    track: track,
-                    loved: loved
-                )
+                do {
+                    try await ScrobbleManager.shared.updateLove(
+                        credentials: creds,
+                        artist: artist,
+                        track: track,
+                        loved: loved
+                    )
+                } catch LastFmClient.Error.apiError(33, let message) {
+                    // Retrying can't help, and the other services still need the update.
+                    Logger.error("\(service.displayName) refused the love update: \(message)", log: Logger.sync)
+                }
             }
             Logger.info("Updated love: \(artist) - \(track) = \(loved)", log: Logger.sync)
 

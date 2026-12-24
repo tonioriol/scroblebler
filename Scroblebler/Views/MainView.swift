@@ -488,7 +488,8 @@ struct MainView: View {
                 return !hasRelease && !hasImageUrl
             }
             if needsArtworkRefresh {
-                _ = try? await importAndMergeHistoryPage(page: 1, limit: min(20, uiPageSize))
+                var services = defaults.enabledServices
+                _ = try? await importAndMergeHistoryPage(services: &services, page: 1, limit: min(20, uiPageSize))
                 try? await listenStore.refreshHistory(limit: uiPageSize)
             }
 
@@ -538,12 +539,17 @@ struct MainView: View {
     @MainActor
     private func backfillAllHistory(startPage: Int, limitPerPage: Int) async throws {
         // Always fetch page 1 first to initialize ListenBrainz pagination state (max_ts).
-        _ = try await importAndMergeHistoryPage(page: 1, limit: limitPerPage)
+        var services = defaults.enabledServices
+        let enabledCount = services.count
+        _ = try await importAndMergeHistoryPage(services: &services, page: 1, limit: limitPerPage)
+
+        // Last.fm refused, and an earlier run already reached the end of the other services.
+        if services.count < enabledCount && defaults.historyBackfillLastSuccessAt != nil { return }
 
         var page = startPage
 
         while true {
-            let fetchedCount = try await importAndMergeHistoryPage(page: page, limit: limitPerPage)
+            let fetchedCount = try await importAndMergeHistoryPage(services: &services, page: page, limit: limitPerPage)
 
             // During backfill, don't replace the user's visible list — just update hasMoreTracks.
             let total = try? await listenStore.countListens()
@@ -552,8 +558,9 @@ struct MainView: View {
             }
 
             if fetchedCount < limitPerPage {
-                // Truly exhausted all remote pages — mark complete.
-                defaults.historyBackfillComplete = true
+                // Truly exhausted all remote pages — mark complete, unless Last.fm refused:
+                // its history is still missing, so the next launch asks again.
+                defaults.historyBackfillComplete = services.count == enabledCount
                 break
             }
 
@@ -564,12 +571,11 @@ struct MainView: View {
         }
     }
 
-    /// Fetch one history page from all enabled services, merge/dedup into SQLite, and return the
+    /// Fetch one history page from `services`, merge/dedup into SQLite, and return the
     /// maximum fetched count (pre-dedup) across services.
     @MainActor
-    private func importAndMergeHistoryPage(page: Int, limit: Int) async throws -> Int {
-        let enabledServices = defaults.enabledServices
-        guard !enabledServices.isEmpty else {
+    private func importAndMergeHistoryPage(services: inout [ServiceCredentials], page: Int, limit: Int) async throws -> Int {
+        guard !services.isEmpty else {
             Logger.debug("No enabled services; skipping history import", log: Logger.sync)
             return 0
         }
@@ -579,9 +585,7 @@ struct MainView: View {
 
         // Simple + predictable: fetch sequentially. (Avoids Swift 6 Sendable issues when capturing
         // non-Sendable ObservableObjects inside concurrent task groups.)
-        for credentials in enabledServices {
-            let service = credentials.service
-            let tracks = try await serviceManager.fetchRecentTracks(service: service, limit: limit, page: page)
+        for (service, tracks) in try await serviceManager.fetchRecentTracks(services: &services, limit: limit, page: page) {
             maxFetchedCount = max(maxFetchedCount, tracks.count)
 
             for track in tracks {

@@ -8,6 +8,7 @@ struct ProfileView: View {
     @State private var topAlbums: [TopAlbum] = []
     @State private var topTracks: [TopTrack] = []
     @State private var isLoading = true
+    @State private var loadError: String?
     @State private var selectedPeriod = "7day"
     @Binding var isPresented: Bool
     
@@ -31,6 +32,13 @@ struct ProfileView: View {
                         .padding(.top, 8)
                     Spacer()
                 }
+            } else if let loadError {
+                Text(loadError)
+                    .font(.system(size: 12))
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     VStack(spacing: 0) {
@@ -144,6 +152,7 @@ struct ProfileView: View {
         }
         
         isLoading = true
+        loadError = nil
         Task {
             do {
                 async let stats = client.getUserStats()
@@ -163,6 +172,7 @@ struct ProfileView: View {
             } catch {
                 Logger.error("Failed to load user data: \(error)", log: Logger.ui)
                 await MainActor.run {
+                    loadError = error.localizedDescription
                     isLoading = false
                 }
             }

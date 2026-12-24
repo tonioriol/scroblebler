@@ -506,6 +506,8 @@ class LastFmClient: ObservableObject, ScrobbleClient {
 extension LastFmClient.Error: LocalizedError {
     var errorDescription: String? {
         switch self {
+        // Last.fm's own message is about the API key owner, which users could take for themselves.
+        case .apiError(33, _): return "Last.fm now limits this feature to apps with a Pro subscription."
         case .apiError(_, let message): return message
         case .httpError(_, let response): return "The server answered with HTTP \(response.statusCode)."
         default: return "The server sent an unexpected response."
