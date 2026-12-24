@@ -71,8 +71,7 @@ class Defaults: ObservableObject {
     private func resetHistoryBackfillOnce() {
         guard defaults.bool(forKey: "historyBackfillReset") == false else { return }
 
-        historyBackfillComplete = false
-        historyBackfillLastSuccessAt = nil
+        resetHistoryBackfill()
         defaults.set(true, forKey: "historyBackfillReset")
     }
 
@@ -164,9 +163,13 @@ class Defaults: ObservableObject {
         } else {
             serviceCredentials.append(credentials)
             // The new service's history is still to be imported.
-            historyBackfillComplete = false
-            historyBackfillLastSuccessAt = nil
+            resetHistoryBackfill()
         }
+    }
+
+    private func resetHistoryBackfill() {
+        historyBackfillComplete = false
+        historyBackfillLastSuccessAt = nil
     }
 
     func removeCredentials(for service: ScrobbleService) {
@@ -190,6 +193,8 @@ class Defaults: ObservableObject {
     func toggleService(_ service: ScrobbleService, enabled: Bool) {
         if let index = serviceCredentials.firstIndex(where: { $0.service == service }) {
             serviceCredentials[index].isEnabled = enabled
+            // An import may have completed without this service while it was off.
+            if enabled { resetHistoryBackfill() }
         }
     }
 

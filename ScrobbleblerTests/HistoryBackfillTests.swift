@@ -87,6 +87,8 @@ final class HistoryBackfillTests: XCTestCase {
         defaults.mainServicePreference = .librefm
         try await wait(for: "the import to end") { self.defaults.historyBackfillComplete }
         XCTAssert(StubScrobbleAPI.detailedCalls.contains("libre.fm user.getRecentTracks 2"), "\(StubScrobbleAPI.detailedCalls)")
+        let listen = try await store.findByTimestamp(artist: "Cher", track: "Believe", timestamp: 1_700_000_000)
+        XCTAssertNotNil(listen, "The imported listen must be saved")
     }
 
     func testServiceAddedDuringAnImportIsImportedBeforeItCompletes() async throws {
@@ -132,11 +134,26 @@ final class HistoryBackfillTests: XCTestCase {
 
     func testUnloveSurvivesAReload() async throws {
         try await insert("Believe", at: 1_700_000_000, loved: true)
+        try await insert("Believe", at: 1_700_001_000, loved: true)
+        try await insert("Strong Enough", at: 1_700_002_000, loved: true)
 
         try await store.saveLoved(artist: "Cher", track: "Believe", loved: false)
 
-        let listen = try await store.findByTimestamp(artist: "Cher", track: "Believe", timestamp: 1_700_000_000)
-        XCTAssertEqual(listen?.loved, false)
+        let listens = try await store.getRecent(limit: 1000).filter { $0.artist == "Cher" }
+        XCTAssertEqual(listens.count, 3)
+        XCTAssertEqual(listens.filter(\.loved).map(\.track), ["Strong Enough"])
+    }
+
+    func testSwitchingAServiceBackOnImportsItsHistory() {
+        defaults.serviceCredentials = [librefm]
+        defaults.toggleService(.librefm, enabled: false)
+        defaults.historyBackfillComplete = true
+        defaults.historyBackfillLastSuccessAt = Date.nowISO8601()
+
+        defaults.toggleService(.librefm, enabled: true)
+
+        XCTAssertFalse(defaults.historyBackfillComplete)
+        XCTAssertNil(defaults.historyBackfillLastSuccessAt)
     }
 
     func testAddingAServiceImportsItsHistory() {

@@ -24,9 +24,11 @@ final class StubScrobbleAPI: URLProtocol {
         Self.detailedCalls.append("\(host) \(method) \(Self.formValue("page", in: request) ?? "-")")
         // The last response for a method repeats once the earlier ones are used up.
         let key = Self.responses["\(host) \(method)"] == nil ? method : "\(host) \(method)"
-        var queue = Self.responses[key] ?? [(404, "{}")]
+        // The mapper decides whether an imported track is music; here everything is.
+        let fallback = host == "mapper.listenbrainz.org" ? (200, #"{"confidence": 1.0}"#) : (404, "{}")
+        var queue = Self.responses[key] ?? [fallback]
         let response = queue.count > 1 ? queue.removeFirst() : queue[0]
-        Self.responses[key] = queue
+        if Self.responses[key] != nil { Self.responses[key] = queue }
 
         let http = HTTPURLResponse(url: request.url!, statusCode: response.status, httpVersion: nil,
                                    headerFields: ["Content-Type": "application/json"])!
