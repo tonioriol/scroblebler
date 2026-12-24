@@ -19,6 +19,7 @@ final class LastFmProRequiredTests: XCTestCase {
             ScrobbleManager.shared.client(for: service)?.setCredentials(username: "alice", sessionKey: "key")
         }
         StubScrobbleAPI.calls = []
+        StubScrobbleAPI.detailedCalls = []
         URLProtocol.registerClass(StubScrobbleAPI.self)
     }
 
@@ -59,6 +60,6 @@ final class LastFmProRequiredTests: XCTestCase {
             .love(artist: "Cher", track: "Believe", loved: true, services: [.lastfm, .librefm])
         )
 
-        XCTAssertEqual(StubScrobbleAPI.calls, ["track.love", "track.love"])
+        XCTAssertEqual(StubScrobbleAPI.detailedCalls, ["ws.audioscrobbler.com track.love -", "libre.fm track.love -"])
     }
 }

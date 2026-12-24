@@ -431,10 +431,8 @@ class SyncEngine {
             )
         }
 
-        // Merge loved state with service-aware conflict resolution.
-        // ListenBrainz recent listens don't carry authoritative loved status, so default `false`
-        // must not overwrite local/user state.
-        updatedLocal.loved = service.mergeLovedState(local: local.loved, remote: remote.loved)
+        // History payloads don't include the loved state, so a remote `false` only means "unknown".
+        updatedLocal.loved = local.loved || remote.loved
 
         // Update
         try? await store.update(updatedLocal)

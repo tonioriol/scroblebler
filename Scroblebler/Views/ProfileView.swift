@@ -167,6 +167,7 @@ struct ProfileView: View {
                     topArtists = fetchedArtists
                     topAlbums = fetchedAlbums
                     topTracks = fetchedTracks
+                    loadError = nil
                     isLoading = false
                 }
             } catch {

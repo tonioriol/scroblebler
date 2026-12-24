@@ -151,6 +151,9 @@ class Defaults: ObservableObject {
             serviceCredentials[index] = credentials
         } else {
             serviceCredentials.append(credentials)
+            // The new service's history is still to be imported.
+            historyBackfillComplete = false
+            historyBackfillLastSuccessAt = nil
         }
     }
 

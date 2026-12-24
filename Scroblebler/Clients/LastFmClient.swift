@@ -254,6 +254,11 @@ class LastFmClient: ObservableObject, ScrobbleClient {
             throw Error.apiError(errorResponse.error, errorResponse.message)
         }
 
+        // Libre.fm answers a page past the end of the history with its own error shape and code 7.
+        if page > 1, let end = try? JSONDecoder().decode(LibreFmErrorResponse.self, from: data), end.error.code == "7" {
+            return []
+        }
+
         let response: RecentTracksResponse
         do {
             response = try JSONDecoder().decode(RecentTracksResponse.self, from: data)
@@ -521,6 +526,13 @@ private extension LastFmClient {
     struct APIErrorResponse: Decodable {
         let error: Int
         let message: String
+    }
+
+    struct LibreFmErrorResponse: Decodable {
+        let error: Details
+        struct Details: Decodable {
+            let code: String
+        }
     }
 
     struct AuthResponse: Decodable {

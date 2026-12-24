@@ -1,12 +1,15 @@
 import XCTest
 @testable import Scroblebler
 
-/// Answers Last.fm and Libre.fm API calls with canned responses, keyed by the API method.
+/// Answers Last.fm and Libre.fm API calls with canned responses, keyed by the API method,
+/// or by "host method" to answer only one of the two.
 /// Pending and error responses are the ones both servers really send (checked with curl on 2026-12-18):
 /// Last.fm answers a token not yet approved with HTTP 403, Libre.fm with HTTP 200, both with error 14.
 final class StubScrobbleAPI: URLProtocol {
     static var responses: [String: [(status: Int, body: String)]] = [:]
     static var calls: [String] = []
+    /// "host method page" of each call, for tests that care who was asked for what.
+    static var detailedCalls: [String] = []
 
     override class func canInit(with request: URLRequest) -> Bool {
         ["ws.audioscrobbler.com", "libre.fm"].contains(request.url?.host)
@@ -16,11 +19,14 @@ final class StubScrobbleAPI: URLProtocol {
 
     override func startLoading() {
         let method = Self.formValue("method", in: request) ?? ""
+        let host = request.url!.host!
         Self.calls.append(method)
+        Self.detailedCalls.append("\(host) \(method) \(Self.formValue("page", in: request) ?? "-")")
         // The last response for a method repeats once the earlier ones are used up.
-        var queue = Self.responses[method] ?? [(404, "{}")]
+        let key = Self.responses["\(host) \(method)"] == nil ? method : "\(host) \(method)"
+        var queue = Self.responses[key] ?? [(404, "{}")]
         let response = queue.count > 1 ? queue.removeFirst() : queue[0]
-        Self.responses[method] = queue
+        Self.responses[key] = queue
 
         let http = HTTPURLResponse(url: request.url!, statusCode: response.status, httpVersion: nil,
                                    headerFields: ["Content-Type": "application/json"])!

@@ -494,17 +494,19 @@ struct MainView: View {
             }
 
             let total = try await listenStore.countListens()
-            let startPage = backfillStartPage(totalListens: total)
             hasMoreTracks = total > historyTracks.count || isBackfillingHistory
-            startHistoryBackfillIfNeeded(startPage: startPage, limitPerPage: backfillPageSize)
+            startHistoryBackfillIfNeeded()
         } catch {
             Logger.error("Background artwork/backfill failed: \(error)", log: Logger.ui)
         }
     }
 
     @MainActor
-    private func startHistoryBackfillIfNeeded(startPage: Int, limitPerPage: Int) {
+    private func startHistoryBackfillIfNeeded() {
         guard !isBackfillingHistory else { return }
+
+        // Before the first login there is nothing to import, which must not count as complete.
+        guard !defaults.enabledServices.isEmpty else { return }
 
         // Only skip if we've truly exhausted all remote history pages.
         guard !defaults.historyBackfillComplete else { return }
@@ -524,7 +526,7 @@ struct MainView: View {
             }
 
             do {
-                try await backfillAllHistory(startPage: startPage, limitPerPage: limitPerPage)
+                try await backfillAllHistory(limitPerPage: backfillPageSize)
                 defaults.historyBackfillLastSuccessAt = Date.nowISO8601()
                 defaults.historyBackfillLastError = nil
             } catch {
@@ -537,7 +539,7 @@ struct MainView: View {
     /// Import+merge history from ALL enabled services, page-by-page, until we hit the beginning.
     /// This runs in the background; the UI always reads from SQLite.
     @MainActor
-    private func backfillAllHistory(startPage: Int, limitPerPage: Int) async throws {
+    private func backfillAllHistory(limitPerPage: Int) async throws {
         // Always fetch page 1 first to initialize ListenBrainz pagination state (max_ts).
         var services = defaults.enabledServices
         let enabledCount = services.count
@@ -546,7 +548,9 @@ struct MainView: View {
         // Last.fm refused, and an earlier run already reached the end of the other services.
         if services.count < enabledCount && defaults.historyBackfillLastSuccessAt != nil { return }
 
-        var page = startPage
+        // Always walk from the start: the number of local listens says nothing about which pages
+        // of each service were already imported. Listens we already have are merged, not duplicated.
+        var page = 2
 
         while true {
             let fetchedCount = try await importAndMergeHistoryPage(services: &services, page: page, limit: limitPerPage)
@@ -655,16 +659,10 @@ struct MainView: View {
                         }
                     }
 
-                    // Merge loved state with service-aware conflict resolution.
-                    // Some services (e.g. ListenBrainz recent listens) don't provide authoritative
-                    // loved state in history payloads, so a default `false` must not clobber local.
-                    let remoteService = listen.services.keys
-                        .compactMap(ScrobbleService.init(rawValue:))
-                        .first
-                    let mergedLoved = remoteService?.mergeLovedState(local: updated.loved, remote: listen.loved)
-                        ?? listen.loved
-                    if updated.loved != mergedLoved {
-                        updated.loved = mergedLoved
+                    // History payloads don't include the loved state, so a remote `false` only
+                    // means "unknown" and must not clear a local love.
+                    if listen.loved && !updated.loved {
+                        updated.loved = true
                         didChange = true
                     }
 
@@ -826,12 +824,6 @@ struct MainView: View {
         }
     }
 
-    private func backfillStartPage(totalListens: Int) -> Int {
-        // Pages are fetched in chunks of backfillPageSize.
-        // If we already have N listens locally, start backfill around where we'd expect older pages.
-        max(2, (totalListens / backfillPageSize) + 1)
-    }
-
     @MainActor
     private func startBackfillIfNeeded(totalListens: Int, dbOffset: Int) {
         guard !isBackfillingHistory else { return }
@@ -843,12 +835,11 @@ struct MainView: View {
             || totalListens - dbOffset < uiPageSize
         guard nearEdge else { return }
 
-        let startPage = backfillStartPage(totalListens: totalListens)
         Logger.info(
-            "Reached end of local history (total=\(totalListens), dbOffset=\(dbOffset)). Starting background backfill at page \(startPage)",
+            "Reached end of local history (total=\(totalListens), dbOffset=\(dbOffset)). Starting background backfill",
             log: Logger.sync
         )
-        startHistoryBackfillIfNeeded(startPage: startPage, limitPerPage: backfillPageSize)
+        startHistoryBackfillIfNeeded()
     }
 
     private func handleBackfillEvent(_ event: BackfillEvent) {
