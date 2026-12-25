@@ -50,6 +50,26 @@ final class MusicLibraryBackfillTests: XCTestCase {
         XCTAssertTrue(range.contains(1_797_103_100))
     }
 
+    /// Undo deletes the listen; the library still has the play and must not bring it back.
+    func testUndonePlayStillMatchesTheLibraryPlay() {
+        let plays = UndonePlays.adding(artist: "Ultravox", track: "Vienna", listenedAt: 1_797_000_000, to: [:], now: since)
+
+        let range = MusicLibraryBackfill.startRange(finishedAt: 1_797_000_279, duration: 279)
+
+        XCTAssertTrue(UndonePlays.contains(artist: "ULTRAVOX", track: "vienna", in: range, plays: plays))
+        XCTAssertFalse(UndonePlays.contains(artist: "Ultravox", track: "Sleepwalk", in: range, plays: plays))
+    }
+
+    /// Plays older than the backfill looks back are dropped from the list.
+    func testUndonePlaysOlderThanAMonthAreForgotten() {
+        let old = 1_797_000_000 - 40 * 86400
+        var plays = UndonePlays.adding(artist: "Ultravox", track: "Vienna", listenedAt: old, to: [:], now: since)
+        plays = UndonePlays.adding(artist: "Ultravox", track: "Sleepwalk", listenedAt: 1_797_000_000, to: plays, now: since)
+
+        XCTAssertFalse(UndonePlays.contains(artist: "Ultravox", track: "Vienna", in: old...old, plays: plays))
+        XCTAssertTrue(UndonePlays.contains(artist: "Ultravox", track: "Sleepwalk", in: 1_797_000_000...1_797_000_000, plays: plays))
+    }
+
     /// The same song played just before, back to back, is a separate play.
     func testEarlierPlayOfTheSameSongDoesNotMatch() {
         let range = MusicLibraryBackfill.startRange(finishedAt: 1_797_104_252, duration: 796)

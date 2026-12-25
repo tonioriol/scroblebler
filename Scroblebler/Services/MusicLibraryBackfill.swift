@@ -1,6 +1,42 @@
 import Foundation
 import MusicKit
 
+/// Plays undone in the app. Undo deletes the listen, so without this the library backfill would
+/// find nothing for the play in the database and scrobble it again.
+enum UndonePlays {
+    private static let key = "musicLibraryUndonePlays"
+    /// A little longer than the backfill looks back
+    private static let keep: TimeInterval = 31 * 86400
+
+    static func remember(artist: String, track: String, listenedAt: Int) {
+        UserDefaults.standard.set(adding(artist: artist, track: track, listenedAt: listenedAt, to: saved, now: Date()), forKey: key)
+    }
+
+    static func contains(artist: String, track: String, in range: ClosedRange<Int>) -> Bool {
+        contains(artist: artist, track: track, in: range, plays: saved)
+    }
+
+    private static var saved: [String: [Int]] {
+        UserDefaults.standard.dictionary(forKey: key) as? [String: [Int]] ?? [:]
+    }
+
+    /// The plays with this one added and those older than `keep` dropped
+    static func adding(artist: String, track: String, listenedAt: Int, to plays: [String: [Int]], now: Date) -> [String: [Int]] {
+        let oldest = Int(now.timeIntervalSince1970 - keep)
+        var kept = plays.mapValues { $0.filter { $0 >= oldest } }.filter { !$0.value.isEmpty }
+        kept[name(artist, track), default: []].append(listenedAt)
+        return kept
+    }
+
+    static func contains(artist: String, track: String, in range: ClosedRange<Int>, plays: [String: [Int]]) -> Bool {
+        plays[name(artist, track)]?.contains(where: range.contains) ?? false
+    }
+
+    private static func name(_ artist: String, _ track: String) -> String {
+        "\(artist)\t\(track)".lowercased()
+    }
+}
+
 /// Polls the local Music library via MusicKit for recently played tracks
 /// and scrobbles any that weren't already captured by the real-time MediaRemote watcher.
 /// This catches plays from iPhone, HomePod, CarPlay, etc. that sync via iCloud.
@@ -67,7 +103,8 @@ class MusicLibraryBackfill {
                 let finishedAt = Int(track.lastPlayedDate.timeIntervalSince1970)
                 let range = Self.startRange(finishedAt: finishedAt, duration: Int(track.duration))
 
-                if try await listenStore.findStarted(artist: track.artist, track: track.title, in: range) == nil {
+                if try await listenStore.findStarted(artist: track.artist, track: track.title, in: range) == nil,
+                   !UndonePlays.contains(artist: track.artist, track: track.title, in: range) {
                     let listen = Listen.fromMediaPlayer(
                         artist: track.artist,
                         album: track.album,
@@ -84,7 +121,7 @@ class MusicLibraryBackfill {
             }
 
             let oldest = Int(since.timeIntervalSince1970)
-            UserDefaults.standard.set(handled.filter { $0 > oldest }.sorted(), forKey: Self.handledKey)
+            UserDefaults.standard.set(handled.filter { $0 >= oldest }.sorted(), forKey: Self.handledKey)
 
             if scrobbled > 0 {
                 Logger.info("🎵 Music library backfill: scrobbled \(scrobbled) new tracks", log: Logger.sync)

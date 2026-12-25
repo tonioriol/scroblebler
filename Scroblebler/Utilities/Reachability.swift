@@ -89,7 +89,13 @@ class Reachability: ObservableObject {
                     Logger.error("No credentials for \(service.displayName)", log: Logger.sync)
                     continue
                 }
-                try await ScrobbleManager.shared.scrobble(credentials: creds, track: track)
+                do {
+                    try await ScrobbleManager.shared.scrobble(credentials: creds, track: track)
+                } catch LastFmClient.Error.scrobbleIgnored(let reason) {
+                    // Last.fm dropped it (too old, filtered, over the daily limit). Retrying the
+                    // operation would send it again to the services that took it.
+                    Logger.error("\(service.displayName): \(reason)", log: Logger.sync)
+                }
             }
             Logger.info("Scrobbled: \(track.artist) - \(track.name)", log: Logger.sync)
 

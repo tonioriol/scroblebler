@@ -114,6 +114,9 @@ struct UndoButton: View {
                     // Remove the listen locally so playcount (COUNT queries) updates immediately.
                     if let listenId {
                         Task {
+                            if let listen = try? await listenStore.get(id: listenId) {
+                                UndonePlays.remember(artist: listen.artist, track: listen.track, listenedAt: listen.listenedAt)
+                            }
                             try? await listenStore.delete(id: listenId)
                         }
                     }
