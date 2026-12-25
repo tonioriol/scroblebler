@@ -13,6 +13,8 @@ class MusicLibraryBackfill {
     private var isRunning = false
     private var timer: Timer?
     private static let pollInterval: TimeInterval = 300 // 5 minutes
+    /// Play count of each library track as last seen, by MusicKit id
+    private static let playCountsKey = "musicLibraryPlayCounts"
 
     /// Start periodic backfill: runs immediately then every 5 minutes.
     @MainActor
@@ -44,13 +46,10 @@ class MusicLibraryBackfill {
         }
 
         do {
-            let tracks = try await fetchRecentlyPlayed()
-            if tracks.isEmpty {
-                Logger.debug("No new tracks from Music library", log: Logger.sync)
-                return
-            }
-
-            Logger.info("🎵 Found \(tracks.count) tracks from Music library", log: Logger.sync)
+            let library = try await fetchRecentlyPlayed()
+            let seenPlayCounts = UserDefaults.standard.dictionary(forKey: Self.playCountsKey) as? [String: Int]
+            let tracks = Self.newPlays(in: library, seenPlayCounts: seenPlayCounts, now: Date())
+            Logger.info("🎵 Found \(tracks.count) new plays among \(library.count) tracks from Music library", log: Logger.sync)
 
             var scrobbled = 0
             for track in tracks {
@@ -87,6 +86,10 @@ class MusicLibraryBackfill {
                 scrobbled += 1
             }
 
+            var playCounts = seenPlayCounts ?? [:]
+            for track in library { playCounts[track.id] = track.playCount }
+            UserDefaults.standard.set(playCounts, forKey: Self.playCountsKey)
+
             if scrobbled > 0 {
                 Logger.info("🎵 Music library backfill: scrobbled \(scrobbled) new tracks", log: Logger.sync)
             }
@@ -97,32 +100,47 @@ class MusicLibraryBackfill {
 
     // MARK: - MusicKit
 
-    private struct MusicTrack {
+    struct MusicTrack {
+        let id: String
         let title: String
         let artist: String
         let album: String
         let duration: Double
         let lastPlayedDate: Date
+        let playCount: Int
     }
 
-    /// Fetch tracks from the local Music library played in the last 48 hours.
+    /// Tracks whose play count rose since the last run, whatever their play date: iCloud brings
+    /// plays from other devices only when Music syncs, which can be days after they happened.
+    /// On the first run there is nothing to compare with, so only the last 48 hours count.
+    /// Several plays of one track between two runs give one scrobble: only the last has a date.
+    static func newPlays(in tracks: [MusicTrack], seenPlayCounts: [String: Int]?, now: Date) -> [MusicTrack] {
+        guard let seenPlayCounts else {
+            let cutoff = now.addingTimeInterval(-172800) // 48 hours
+            return tracks.filter { $0.lastPlayedDate > cutoff }
+        }
+        return tracks.filter { $0.playCount > (seenPlayCounts[$0.id] ?? 0) }
+    }
+
+    /// Fetch the most recently played tracks from the local Music library.
     private func fetchRecentlyPlayed() async throws -> [MusicTrack] {
         var request = MusicLibraryRequest<Song>()
         request.sort(by: \.lastPlayedDate, ascending: false)
         request.limit = 100
 
         let response = try await request.response()
-        let cutoff = Date().addingTimeInterval(-172800) // 48 hours
 
         return response.items.compactMap { song -> MusicTrack? in
-            guard let lastPlayed = song.lastPlayedDate, lastPlayed > cutoff else { return nil }
+            guard let lastPlayed = song.lastPlayedDate else { return nil }
 
             return MusicTrack(
+                id: song.id.rawValue,
                 title: song.title,
                 artist: song.artistName,
                 album: song.albumTitle ?? "",
                 duration: song.duration ?? 0,
-                lastPlayedDate: lastPlayed
+                lastPlayedDate: lastPlayed,
+                playCount: song.playCount ?? 0
             )
         }
     }
