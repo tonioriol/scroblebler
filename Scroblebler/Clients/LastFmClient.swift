@@ -494,7 +494,7 @@ class LastFmClient: ObservableObject, ScrobbleClient {
         return result
     }
 
-    private static func escape(_ str: String) -> String {
+    static func escape(_ str: String) -> String {
         var allowed = CharacterSet.urlQueryAllowed
         allowed.insert(" ")
         allowed.remove("+")
@@ -502,8 +502,7 @@ class LastFmClient: ObservableObject, ScrobbleClient {
         allowed.remove("?")
         allowed.remove("&")
 
-        return str.replacingOccurrences(of: "\n", with: "\r\n")
-            .addingPercentEncoding(withAllowedCharacters: allowed)!
+        return str.addingPercentEncoding(withAllowedCharacters: allowed)!
             .replacingOccurrences(of: " ", with: "+")
     }
 }
