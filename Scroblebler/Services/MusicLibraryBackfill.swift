@@ -13,8 +13,8 @@ class MusicLibraryBackfill {
     private var isRunning = false
     private var timer: Timer?
     private static let pollInterval: TimeInterval = 300 // 5 minutes
-    /// Play count of each library track as last seen, by MusicKit id
-    private static let playCountsKey = "musicLibraryPlayCounts"
+    /// When the backfill first ran: plays after it are scrobbled unless already stored
+    private static let startKey = "musicLibraryBackfillStart"
 
     /// Start periodic backfill: runs immediately then every 5 minutes.
     @MainActor
@@ -46,10 +46,13 @@ class MusicLibraryBackfill {
         }
 
         do {
+            // A new install looks back 48 hours, not at the whole library history.
+            let start = UserDefaults.standard.object(forKey: Self.startKey) as? Date ?? Date().addingTimeInterval(-172800)
+            UserDefaults.standard.set(start, forKey: Self.startKey)
+
             let library = try await fetchRecentlyPlayed()
-            let seenPlayCounts = UserDefaults.standard.dictionary(forKey: Self.playCountsKey) as? [String: Int]
-            let tracks = Self.newPlays(in: library, seenPlayCounts: seenPlayCounts, now: Date())
-            Logger.info("🎵 Found \(tracks.count) new plays among \(library.count) tracks from Music library", log: Logger.sync)
+            let tracks = Self.plays(in: library, since: start)
+            Logger.info("🎵 Found \(tracks.count) plays since \(start) among \(library.count) tracks from Music library", log: Logger.sync)
 
             var scrobbled = 0
             for track in tracks {
@@ -86,10 +89,6 @@ class MusicLibraryBackfill {
                 scrobbled += 1
             }
 
-            var playCounts = seenPlayCounts ?? [:]
-            for track in library { playCounts[track.id] = track.playCount }
-            UserDefaults.standard.set(playCounts, forKey: Self.playCountsKey)
-
             if scrobbled > 0 {
                 Logger.info("🎵 Music library backfill: scrobbled \(scrobbled) new tracks", log: Logger.sync)
             }
@@ -101,32 +100,25 @@ class MusicLibraryBackfill {
     // MARK: - MusicKit
 
     struct MusicTrack {
-        let id: String
         let title: String
         let artist: String
         let album: String
         let duration: Double
         let lastPlayedDate: Date
-        let playCount: Int
     }
 
-    /// Tracks whose play count rose since the last run, whatever their play date: iCloud brings
-    /// plays from other devices only when Music syncs, which can be days after they happened.
-    /// On the first run there is nothing to compare with, so only the last 48 hours count.
-    /// Several plays of one track between two runs give one scrobble: only the last has a date.
-    static func newPlays(in tracks: [MusicTrack], seenPlayCounts: [String: Int]?, now: Date) -> [MusicTrack] {
-        guard let seenPlayCounts else {
-            let cutoff = now.addingTimeInterval(-172800) // 48 hours
-            return tracks.filter { $0.lastPlayedDate > cutoff }
-        }
-        return tracks.filter { $0.playCount > (seenPlayCounts[$0.id] ?? 0) }
+    /// Tracks last played after a fixed start, not after the last run: iCloud brings plays from
+    /// other devices only when Music syncs, which can be days after they happened. Which of them
+    /// were already scrobbled is the database's answer, checked in run().
+    static func plays(in tracks: [MusicTrack], since start: Date) -> [MusicTrack] {
+        tracks.filter { $0.lastPlayedDate > start }
     }
 
     /// Fetch the most recently played tracks from the local Music library.
     private func fetchRecentlyPlayed() async throws -> [MusicTrack] {
         var request = MusicLibraryRequest<Song>()
         request.sort(by: \.lastPlayedDate, ascending: false)
-        request.limit = 100
+        request.limit = 1000 // two weeks of plays synced at once can pass 100 songs
 
         let response = try await request.response()
 
@@ -134,13 +126,11 @@ class MusicLibraryBackfill {
             guard let lastPlayed = song.lastPlayedDate else { return nil }
 
             return MusicTrack(
-                id: song.id.rawValue,
                 title: song.title,
                 artist: song.artistName,
                 album: song.albumTitle ?? "",
                 duration: song.duration ?? 0,
-                lastPlayedDate: lastPlayed,
-                playCount: song.playCount ?? 0
+                lastPlayedDate: lastPlayed
             )
         }
     }

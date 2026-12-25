@@ -3,43 +3,28 @@ import XCTest
 
 @available(macOS 14.0, *)
 final class MusicLibraryBackfillTests: XCTestCase {
-    private let now = Date()
+    private let start = Date(timeIntervalSince1970: 1_797_000_000)
 
-    private func track(id: String = "1", playedDaysAgo: Double, playCount: Int) -> MusicLibraryBackfill.MusicTrack {
+    private func track(playedDaysAfterStart days: Double) -> MusicLibraryBackfill.MusicTrack {
         MusicLibraryBackfill.MusicTrack(
-            id: id,
             title: "Vienna",
             artist: "Ultravox",
             album: "Vienna",
             duration: 279,
-            lastPlayedDate: now.addingTimeInterval(-playedDaysAgo * 86400),
-            playCount: playCount
+            lastPlayedDate: start.addingTimeInterval(days * 86400)
         )
     }
 
     /// iCloud brings plays from other devices only when Music syncs, which can be days later.
-    func testPlayReachingTheLibraryDaysLateIsScrobbledWithItsOwnDate() {
-        let late = track(playedDaysAgo: 3, playCount: 5)
+    func testPlayReachingTheLibraryDaysLateIsKeptWithItsOwnDate() {
+        let late = track(playedDaysAfterStart: 3)
 
-        let plays = MusicLibraryBackfill.newPlays(in: [late], seenPlayCounts: ["1": 4], now: now)
-
-        XCTAssertEqual(plays.map(\.lastPlayedDate), [late.lastPlayedDate])
+        XCTAssertEqual(MusicLibraryBackfill.plays(in: [late], since: start).map(\.lastPlayedDate), [late.lastPlayedDate])
     }
 
-    func testPlayAlreadySeenIsNotScrobbledAgain() {
-        let plays = MusicLibraryBackfill.newPlays(in: [track(playedDaysAgo: 0.1, playCount: 5)], seenPlayCounts: ["1": 5], now: now)
-
-        XCTAssertTrue(plays.isEmpty)
-    }
-
-    /// With nothing to compare with yet, only the last 48 hours count, so a new install
-    /// doesn't scrobble the whole library history.
-    func testFirstRunScrobblesOnlyTheLast48Hours() {
-        let recent = track(id: "1", playedDaysAgo: 1, playCount: 3)
-        let old = track(id: "2", playedDaysAgo: 3, playCount: 9)
-
-        let plays = MusicLibraryBackfill.newPlays(in: [recent, old], seenPlayCounts: nil, now: now)
-
-        XCTAssertEqual(plays.map(\.id), ["1"])
+    /// A song that moves into the recent list (a newer one deleted, the library rebuilt)
+    /// must not bring back a play from before the backfill started.
+    func testPlayBeforeTheStartIsLeftOut() {
+        XCTAssertTrue(MusicLibraryBackfill.plays(in: [track(playedDaysAfterStart: -1)], since: start).isEmpty)
     }
 }
