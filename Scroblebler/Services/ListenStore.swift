@@ -515,6 +515,17 @@ class ListenStore: ObservableObject {
         }
     }
 
+    /// Find a listen of this track that started within the range
+    func findStarted(artist: String, track: String, in range: ClosedRange<Int>) async throws -> Listen? {
+        try await db.asyncRead { db in
+            try Listen
+                .filter(Listen.Columns.artist.collating(.nocase) == artist)
+                .filter(Listen.Columns.track.collating(.nocase) == track)
+                .filter(range.contains(Listen.Columns.listenedAt))
+                .fetchOne(db)
+        }
+    }
+
     /// Refresh history from SQLite (always from the top / newest).
     func refreshHistory(limit: Int) async throws {
         let enabled = Defaults.shared.enabledServices.map { $0.service }

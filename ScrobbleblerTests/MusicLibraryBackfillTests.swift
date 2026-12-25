@@ -3,15 +3,15 @@ import XCTest
 
 @available(macOS 14.0, *)
 final class MusicLibraryBackfillTests: XCTestCase {
-    private let start = Date(timeIntervalSince1970: 1_797_000_000)
+    private let since = Date(timeIntervalSince1970: 1_797_000_000)
 
-    private func track(playedDaysAfterStart days: Double) -> MusicLibraryBackfill.MusicTrack {
+    private func track(title: String = "Vienna", playedDaysAfterStart days: Double) -> MusicLibraryBackfill.MusicTrack {
         MusicLibraryBackfill.MusicTrack(
-            title: "Vienna",
+            title: title,
             artist: "Ultravox",
             album: "Vienna",
             duration: 279,
-            lastPlayedDate: start.addingTimeInterval(days * 86400)
+            lastPlayedDate: since.addingTimeInterval(days * 86400)
         )
     }
 
@@ -19,12 +19,41 @@ final class MusicLibraryBackfillTests: XCTestCase {
     func testPlayReachingTheLibraryDaysLateIsKeptWithItsOwnDate() {
         let late = track(playedDaysAfterStart: 3)
 
-        XCTAssertEqual(MusicLibraryBackfill.plays(in: [late], since: start).map(\.lastPlayedDate), [late.lastPlayedDate])
+        let plays = MusicLibraryBackfill.plays(in: [late], since: since, handled: [])
+
+        XCTAssertEqual(plays.map(\.lastPlayedDate), [late.lastPlayedDate])
     }
 
     /// A song that moves into the recent list (a newer one deleted, the library rebuilt)
-    /// must not bring back a play from before the backfill started.
-    func testPlayBeforeTheStartIsLeftOut() {
-        XCTAssertTrue(MusicLibraryBackfill.plays(in: [track(playedDaysAfterStart: -1)], since: start).isEmpty)
+    /// must not bring back a play from before the window.
+    func testPlayBeforeTheWindowIsLeftOut() {
+        XCTAssertTrue(MusicLibraryBackfill.plays(in: [track(playedDaysAfterStart: -1)], since: since, handled: []).isEmpty)
+    }
+
+    /// A play already dealt with stays dealt with when its listen is later deleted from the
+    /// database or the song is retagged in Music, which keeps the played date.
+    func testHandledPlayIsLeftOutEvenAfterARetag() {
+        let played = track(playedDaysAfterStart: 1)
+        let retagged = track(title: "Vienna (2008 Remaster)", playedDaysAfterStart: 1)
+
+        let plays = MusicLibraryBackfill.plays(in: [retagged], since: since, handled: [Int(played.lastPlayedDate.timeIntervalSince1970)])
+
+        XCTAssertTrue(plays.isEmpty)
+    }
+
+    /// Defixia (796 s) on 12 Dec 2026: the watcher stored it at its start, 19:18:20; after a
+    /// 356 s pause Music recorded its end at 19:37:32, and the backfill stored it a second time
+    /// at end minus length, 19:24:16.
+    func testPausedPlayMatchesTheListenStoredAtItsStart() {
+        let range = MusicLibraryBackfill.startRange(finishedAt: 1_797_104_252, duration: 796)
+
+        XCTAssertTrue(range.contains(1_797_103_100))
+    }
+
+    /// The same song played just before, back to back, is a separate play.
+    func testEarlierPlayOfTheSameSongDoesNotMatch() {
+        let range = MusicLibraryBackfill.startRange(finishedAt: 1_797_104_252, duration: 796)
+
+        XCTAssertFalse(range.contains(1_797_104_252 - 2 * 796))
     }
 }

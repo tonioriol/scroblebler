@@ -9,6 +9,7 @@ class LastFmClient: ObservableObject, ScrobbleClient {
         case invalidResponseType
         case responseMissingKey(String)
         case apiError(Int, String)
+        case scrobbleIgnored(String)
     }
 
     private let apiKey = "22a3fbbb7d1a1d6a16998ae02556dad2"
@@ -138,28 +139,22 @@ class LastFmClient: ObservableObject, ScrobbleClient {
 
         let responseData = try await executeRequest(method: "track.scrobble", args: args)
 
-        // Check for ignored scrobbles in response
-        if let json = try? JSONSerialization.jsonObject(with: responseData) as? [String: Any],
-           let scrobbles = json["scrobbles"] as? [String: Any],
-           let attr = scrobbles["@attr"] as? [String: Any],
-           let ignored = attr["ignored"] as? Int,
-           ignored > 0 {
-            // Extract the ignore reason
-            if let scrobbleArray = scrobbles["scrobble"] as? [[String: Any]],
-               let first = scrobbleArray.first,
-               let ignoreMsg = first["ignoredMessage"] as? [String: Any],
-               let code = ignoreMsg["code"] as? String,
-               let text = ignoreMsg["#text"] as? String {
-                Logger.error("Last.fm scrobble was IGNORED (code \(code): \(text))", log: Logger.scrobbling)
-            } else if let scrobbleDict = scrobbles["scrobble"] as? [String: Any],
-                      let ignoreMsg = scrobbleDict["ignoredMessage"] as? [String: Any],
-                      let code = ignoreMsg["code"] as? String,
-                      let text = ignoreMsg["#text"] as? String {
-                Logger.error("Last.fm scrobble was IGNORED (code \(code): \(text.isEmpty ? "no message" : text))", log: Logger.scrobbling)
-            } else {
-                Logger.error("Last.fm scrobble was IGNORED by API", log: Logger.scrobbling)
-            }
+        if let reason = Self.ignoredReason(in: responseData) {
+            Logger.error(reason, log: Logger.scrobbling)
+            throw Error.scrobbleIgnored(reason)
         }
+    }
+
+    /// Last.fm answers "ok" even when it drops a scrobble (old timestamp, filtered artist, daily
+    /// limit); the scrobble's ignoredMessage then has a code other than 0.
+    static func ignoredReason(in data: Data) -> String? {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let scrobbles = json["scrobbles"] as? [String: Any] else { return nil }
+        let scrobble = (scrobbles["scrobble"] as? [[String: Any]])?.first ?? scrobbles["scrobble"] as? [String: Any]
+        guard let message = scrobble?["ignoredMessage"] as? [String: Any],
+              let code = message["code"] as? String, code != "0" else { return nil }
+        let text = (message["#text"] as? String) ?? ""
+        return "Last.fm ignored the scrobble (code \(code)\(text.isEmpty ? "" : ": \(text)"))"
     }
 
     func updateLove(artist: String, track: String, loved: Bool) async throws {
@@ -513,6 +508,7 @@ extension LastFmClient.Error: LocalizedError {
         // Last.fm's own message is about the API key owner, which users could take for themselves.
         case .apiError(33, _): return "Last.fm now limits this feature to apps with a Pro subscription."
         case .apiError(_, let message): return message
+        case .scrobbleIgnored(let reason): return reason
         case .httpError(_, let response): return "The server answered with HTTP \(response.statusCode)."
         default: return "The server sent an unexpected response."
         }

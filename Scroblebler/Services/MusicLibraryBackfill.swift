@@ -13,8 +13,13 @@ class MusicLibraryBackfill {
     private var isRunning = false
     private var timer: Timer?
     private static let pollInterval: TimeInterval = 300 // 5 minutes
-    /// When the backfill first ran: plays after it are scrobbled unless already stored
+    /// When the backfill first ran: no play before it is scrobbled
     private static let startKey = "musicLibraryBackfillStart"
+    /// End times of the library plays already dealt with, so a listen deleted or renamed in the
+    /// database later is not sent again
+    private static let handledKey = "musicLibraryHandledPlays"
+    /// Plays that reach the library later than this are left out
+    private static let maxDelay: TimeInterval = 30 * 86400
 
     /// Start periodic backfill: runs immediately then every 5 minutes.
     @MainActor
@@ -47,47 +52,39 @@ class MusicLibraryBackfill {
 
         do {
             // A new install looks back 48 hours, not at the whole library history.
-            let start = UserDefaults.standard.object(forKey: Self.startKey) as? Date ?? Date().addingTimeInterval(-172800)
-            UserDefaults.standard.set(start, forKey: Self.startKey)
+            let now = Date()
+            let firstRun = UserDefaults.standard.object(forKey: Self.startKey) as? Date ?? now.addingTimeInterval(-172800)
+            UserDefaults.standard.set(firstRun, forKey: Self.startKey)
+            let since = max(firstRun, now.addingTimeInterval(-Self.maxDelay))
+            var handled = Set(UserDefaults.standard.array(forKey: Self.handledKey) as? [Int] ?? [])
 
             let library = try await fetchRecentlyPlayed()
-            let tracks = Self.plays(in: library, since: start)
-            Logger.info("🎵 Found \(tracks.count) plays since \(start) among \(library.count) tracks from Music library", log: Logger.sync)
+            let tracks = Self.plays(in: library, since: since, handled: handled)
+            Logger.info("🎵 Found \(tracks.count) new plays since \(since) among \(library.count) tracks from Music library", log: Logger.sync)
 
             var scrobbled = 0
             for track in tracks {
                 let finishedAt = Int(track.lastPlayedDate.timeIntervalSince1970)
-                let startedAt = finishedAt - Int(track.duration)
+                let range = Self.startRange(finishedAt: finishedAt, duration: Int(track.duration))
 
-                // Music.app's lastPlayedDate = when the track finished playing.
-                // MediaRemote captures when it started. Check both to dedup.
-                if let _ = try await listenStore.findByTimestamp(
-                    artist: track.artist,
-                    track: track.title,
-                    timestamp: finishedAt
-                ) {
-                    continue
+                if try await listenStore.findStarted(artist: track.artist, track: track.title, in: range) == nil {
+                    let listen = Listen.fromMediaPlayer(
+                        artist: track.artist,
+                        album: track.album,
+                        track: track.title,
+                        duration: track.duration,
+                        listenedAt: finishedAt - Int(track.duration),
+                        sourceBundle: "com.apple.Music"
+                    )
+                    // Not stored: leave it unhandled so the next cycle tries again.
+                    guard await SyncEngine.shared.scrobble(listen) else { continue }
+                    scrobbled += 1
                 }
-                if let _ = try await listenStore.findByTimestamp(
-                    artist: track.artist,
-                    track: track.title,
-                    timestamp: startedAt
-                ) {
-                    continue
-                }
-
-                let listen = Listen.fromMediaPlayer(
-                    artist: track.artist,
-                    album: track.album,
-                    track: track.title,
-                    duration: track.duration,
-                    listenedAt: startedAt,
-                    sourceBundle: "com.apple.Music"
-                )
-
-                await SyncEngine.shared.scrobble(listen)
-                scrobbled += 1
+                handled.insert(finishedAt)
             }
+
+            let oldest = Int(since.timeIntervalSince1970)
+            UserDefaults.standard.set(handled.filter { $0 > oldest }.sorted(), forKey: Self.handledKey)
 
             if scrobbled > 0 {
                 Logger.info("🎵 Music library backfill: scrobbled \(scrobbled) new tracks", log: Logger.sync)
@@ -107,11 +104,20 @@ class MusicLibraryBackfill {
         let lastPlayedDate: Date
     }
 
-    /// Tracks last played after a fixed start, not after the last run: iCloud brings plays from
-    /// other devices only when Music syncs, which can be days after they happened. Which of them
-    /// were already scrobbled is the database's answer, checked in run().
-    static func plays(in tracks: [MusicTrack], since start: Date) -> [MusicTrack] {
-        tracks.filter { $0.lastPlayedDate > start }
+    /// Plays not dealt with yet, back to `since` rather than to the last run: iCloud brings plays
+    /// from other devices only when Music syncs, which can be days after they happened.
+    /// A play is known by its end time, which survives retagging the song in Music.
+    static func plays(in tracks: [MusicTrack], since: Date, handled: Set<Int>) -> [MusicTrack] {
+        tracks.filter { $0.lastPlayedDate > since && !handled.contains(Int($0.lastPlayedDate.timeIntervalSince1970)) }
+    }
+
+    /// Start times a stored listen of the same track may have for a library play that ended at
+    /// `finishedAt`: the start Music implies (end minus length), or earlier when the play was
+    /// paused, as long as the pause was shorter than the track. A listen that started earlier
+    /// still belongs to an earlier play.
+    static func startRange(finishedAt: Int, duration: Int) -> ClosedRange<Int> {
+        let start = finishedAt - duration
+        return (start - max(60, duration - 60))...(finishedAt + 60)
     }
 
     /// Fetch the most recently played tracks from the local Music library.

@@ -66,15 +66,17 @@ class SyncEngine {
 
     // MARK: - Main Entry Points
 
-    /// Scrobble a new listen (called when scrobble threshold met)
-    func scrobble(_ nowPlaying: Listen) async {
+    /// Scrobble a new listen (called when scrobble threshold met).
+    /// Returns false only when the listen could not be stored, so the caller may try again later.
+    @discardableResult
+    func scrobble(_ nowPlaying: Listen) async -> Bool {
         Logger.info("🎵 SyncEngine.scrobble: \(nowPlaying.track) by \(nowPlaying.artist)", log: Logger.scrobbling)
 
         let trimmedArtist = nowPlaying.artist.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedTrack = nowPlaying.track.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedArtist.isEmpty, !trimmedTrack.isEmpty else {
             Logger.debug("SyncEngine.scrobble skipped (missing artist/track)", log: Logger.scrobbling)
-            return
+            return true
         }
 
         // Validate that this is real music (not a YouTube video, podcast, etc.)
@@ -86,7 +88,7 @@ class SyncEngine {
         )
         guard isMusic else {
             Logger.info("SyncEngine.scrobble skipped (not music): \(trimmedArtist) - \(trimmedTrack)", log: Logger.scrobbling)
-            return
+            return true
         }
 
         // 1. Convert to Listen with pending status for all enabled services
@@ -110,9 +112,11 @@ class SyncEngine {
 
             // 4. Trigger sync for each pending service
             await processPendingForListen(insertedListen)
+            return true
 
         } catch {
             Logger.error("❌ Failed to insert listen: \(error)", log: Logger.scrobbling)
+            return false
         }
     }
 
