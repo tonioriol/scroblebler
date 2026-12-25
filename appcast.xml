@@ -108,5 +108,48 @@
                type="application/octet-stream"
                sparkle:edSignature="7ImyGwuO6N2baax3G8PZIuS/STII79vrGXj0s+S9AAgBMB/+/IMA5HTUk1EPBNG/ldXkN8uQ9BBnm3S+TKztAA==" length="6867898" />
 </item>
+            <item>
+    <title>Scroblebler 1.3.0</title>
+    <pubDate>Fri, 25 Dec 2026 00:02:20 +0000</pubDate>
+    <sparkle:version>1.3.0</sparkle:version>
+    <sparkle:shortVersionString>1.3.0</sparkle:shortVersionString>
+    <sparkle:minimumSystemVersion>11.0</sparkle:minimumSystemVersion>
+    <description><![CDATA[<h3>Scroblebler 1.3.0</h3>
+<h4>Bug Fixes</h4>
+<ul>
+<li><b>history:</b> Import a service&#x27;s history when it is switched back on</li>
+<li><b>history:</b> Import services added during an import and save unloves</li>
+<li><b>history:</b> Import every page of each service and keep local loves</li>
+<li><b>lastfm:</b> Keep the other services working when Last.fm requires Pro</li>
+<li><b>progress:</b> Remove delayed easing that replays stale progress on reopen</li>
+<li><b>auth:</b> Keep polling Libre.fm and stop requiring user.getInfo so approved logins connect</li>
+</ul>
+<h4>Continuous Integration</h4>
+<ul>
+<li><b>release:</b> Allow git&#x27;s default Revert subjects in the conventional commit check</li>
+<li><b>release:</b> Build on macos-15-intel while arm64 runners are not picking up jobs</li>
+</ul>
+<h4>Documentation</h4>
+<ul>
+<li>Explain how to check UI without touching the installed app</li>
+<li>Tick the progress bar jumping TODO</li>
+</ul>
+<h4>Features</h4>
+<ul>
+<li><b>blacklist:</b> List blacklisted tracks in the services panel</li>
+</ul>
+<h4>Miscellaneous Chores</h4>
+<ul>
+<li><b>version:</b> V1.3.0</li>
+</ul>
+<h4>Tests</h4>
+<ul>
+<li>Cover image_url migration for fresh, older and crashed databases</li>
+<li>Run tests against an isolated home so they never touch the real database</li>
+</ul>]]></description>
+    <enclosure url="https://github.com/tonioriol/scroblebler/releases/download/v1.3.0/Scroblebler-v1.3.0.zip"
+               type="application/octet-stream"
+               sparkle:edSignature="VHjZ8BDzWpBw14ZpLqohWd/vRjWEx5iwN+wLjBDRnRpad4BWvUHCZuiDxtApml/MGgguWbOBzfu7Safzz1FCDw==" length="6926684" />
+</item>
     </channel>
 </rss>
