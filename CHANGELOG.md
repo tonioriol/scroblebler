@@ -3,6 +3,12 @@ All notable changes to this project will be documented in this file.
 See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v1.4.0](https://github.com/tonioriol/scroblebler/compare/6bfb6a46846d353253c1967a3cdc4e8fe8f0bb00..v1.4.0) - 2026-12-26
+#### Features
+- (**scrobble**) count a track after half of it or 4 minutes - ([6bfb6a4](https://github.com/tonioriol/scroblebler/commit/6bfb6a46846d353253c1967a3cdc4e8fe8f0bb00)) - Toni Oriol
+
+- - -
+
 ## [v1.3.1](https://github.com/tonioriol/scroblebler/compare/c58e07d164aa9e79f422c1f01803d3b1f41d77f8..v1.3.1) - 2026-12-25
 #### Bug Fixes
 - (**backfill**) never bring back a play undone in the app - ([9b52ee0](https://github.com/tonioriol/scroblebler/commit/9b52ee06139bde92bc0309d9f8554c5d51b7e570)) - Toni Oriol
