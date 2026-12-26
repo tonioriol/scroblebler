@@ -151,5 +151,33 @@
                type="application/octet-stream"
                sparkle:edSignature="VHjZ8BDzWpBw14ZpLqohWd/vRjWEx5iwN+wLjBDRnRpad4BWvUHCZuiDxtApml/MGgguWbOBzfu7Safzz1FCDw==" length="6926684" />
 </item>
+            <item>
+    <title>Scroblebler 1.3.1</title>
+    <pubDate>Sat, 26 Dec 2026 03:05:48 +0000</pubDate>
+    <sparkle:version>1.3.1</sparkle:version>
+    <sparkle:shortVersionString>1.3.1</sparkle:shortVersionString>
+    <sparkle:minimumSystemVersion>11.0</sparkle:minimumSystemVersion>
+    <description><![CDATA[<h3>Scroblebler 1.3.1</h3>
+<h4>Bug Fixes</h4>
+<ul>
+<li><b>backfill:</b> Never bring back a play undone in the app</li>
+<li><b>backfill:</b> Remember handled plays, match paused plays and report scrobbles Last.fm ignores</li>
+<li><b>backfill:</b> Scrobble late library plays by a fixed start date instead of play counts</li>
+<li><b>lastfm:</b> Send newlines as signed so titles with line breaks are not rejected as an invalid signature</li>
+<li><b>backfill:</b> Scrobble library plays that sync days late by watching play counts</li>
+<li><b>cask:</b> State the minimum macOS as a symbol, not a deprecated string comparison</li>
+</ul>
+<h4>Documentation</h4>
+<ul>
+<li><b>agents:</b> Say the test home does not redirect UserDefaults</li>
+</ul>
+<h4>Miscellaneous Chores</h4>
+<ul>
+<li><b>version:</b> V1.3.1</li>
+</ul>]]></description>
+    <enclosure url="https://github.com/tonioriol/scroblebler/releases/download/v1.3.1/Scroblebler-v1.3.1.zip"
+               type="application/octet-stream"
+               sparkle:edSignature="QL+Y0+WLUzPxatMkf4Vd//sLphN9BBEzUai0RttWKO2OnJDbGLvRBa6wQrI6CvkdS9CpibTSUh/hB/SGHqchCg==" length="6947085" />
+</item>
     </channel>
 </rss>
