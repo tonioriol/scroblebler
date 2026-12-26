@@ -696,6 +696,12 @@ end tell
         }
     }
 
+    /// Last.fm's rule: a track longer than 30 seconds counts once it reaches its half or 4 minutes,
+    /// whichever comes first. https://www.last.fm/api/scrobbling
+    static func countsAsPlayed(position: Double, duration: Double) -> Bool {
+        duration > 30 && position >= min(duration / 2, 240)
+    }
+
     @MainActor
     private func processStatus(_ status: MediaControlStatus) throws {
         // Check if the media player app is running (any player, not just Music)
@@ -759,13 +765,10 @@ end tell
             // Track changed - scrobble previous if needed
             if let listen = ListenStore.shared.currentListen,
                let maxPos = maxPosition,
-               listen.duration > 0 {
-                let percentPlayed = (maxPos / listen.duration) * 100
-                if percentPlayed >= 95 && listen.id == nil && listen.duration >= 30 {
-                    if let fn = onScrobbleWanted {
-                        DispatchQueue.main.async { fn(listen) }
-                    }
-                }
+               listen.id == nil,
+               Self.countsAsPlayed(position: maxPos, duration: listen.duration),
+               let fn = onScrobbleWanted {
+                DispatchQueue.main.async { fn(listen) }
             }
 
             // Reset position tracking for new track

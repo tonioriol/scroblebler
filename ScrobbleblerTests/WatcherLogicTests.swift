@@ -5,55 +5,17 @@ final class WatcherLogicTests: XCTestCase {
 
     // MARK: - Scrobble Threshold Logic
 
-    func testScrobbleThreshold_95PercentPlayed_ShouldScrobble() {
-        let track = createTrack(duration: 240.0) // 4 minutes
-        let maxPosition = 228.0 // 95% of 240
+    func testTrackCountsAsPlayedFromItsHalfOrFourMinutes() {
+        XCTAssertFalse(Watcher.countsAsPlayed(position: 99, duration: 200))
+        XCTAssertTrue(Watcher.countsAsPlayed(position: 100, duration: 200))
 
-        let percentPlayed = (maxPosition / track.length) * 100
-        let shouldScrobble = percentPlayed >= 95 && !track.scrobbled && track.length >= 30
-
-        XCTAssertTrue(shouldScrobble, "Track at 95% should be scrobbled")
+        XCTAssertFalse(Watcher.countsAsPlayed(position: 239, duration: 1200))
+        XCTAssertTrue(Watcher.countsAsPlayed(position: 240, duration: 1200))
     }
 
-    func testScrobbleThreshold_94PercentPlayed_ShouldNotScrobble() {
-        let track = createTrack(duration: 240.0)
-        let maxPosition = 225.6 // 94% of 240
-
-        let percentPlayed = (maxPosition / track.length) * 100
-        let shouldScrobble = percentPlayed >= 95 && !track.scrobbled && track.length >= 30
-
-        XCTAssertFalse(shouldScrobble, "Track at 94% should not be scrobbled")
-    }
-
-    func testScrobbleThreshold_TooShort_ShouldNotScrobble() {
-        let track = createTrack(duration: 25.0) // Less than 30 seconds
-        let maxPosition = 24.0 // 96% played
-
-        let percentPlayed = (maxPosition / track.length) * 100
-        let shouldScrobble = percentPlayed >= 95 && !track.scrobbled && track.length >= 30
-
-        XCTAssertFalse(shouldScrobble, "Track shorter than 30s should not be scrobbled")
-    }
-
-    func testScrobbleThreshold_AlreadyScrobbled_ShouldNotScrobble() {
-        var track = createTrack(duration: 240.0)
-        track.scrobbled = true
-        let maxPosition = 228.0 // 95% played
-
-        let percentPlayed = (maxPosition / track.length) * 100
-        let shouldScrobble = percentPlayed >= 95 && !track.scrobbled && track.length >= 30
-
-        XCTAssertFalse(shouldScrobble, "Already scrobbled track should not be scrobbled again")
-    }
-
-    func testScrobbleThreshold_ExactlyThirtySeconds_95Percent() {
-        let track = createTrack(duration: 30.0) // Exactly 30 seconds
-        let maxPosition = 28.5 // 95% of 30
-
-        let percentPlayed = (maxPosition / track.length) * 100
-        let shouldScrobble = percentPlayed >= 95 && !track.scrobbled && track.length >= 30
-
-        XCTAssertTrue(shouldScrobble, "30s track at 95% should be scrobbled")
+    func testTrackOfThirtySecondsOrLessNeverCountsAsPlayed() {
+        XCTAssertFalse(Watcher.countsAsPlayed(position: 30, duration: 30))
+        XCTAssertTrue(Watcher.countsAsPlayed(position: 31, duration: 31))
     }
 
     // MARK: - Position Interpolation Logic
@@ -290,24 +252,5 @@ final class WatcherLogicTests: XCTestCase {
         XCTAssertNotNil(watcher.maxPosition)
         XCTAssertEqual(watcher.currentPosition ?? -1, 42, accuracy: 0.001)
         XCTAssertEqual(watcher.maxPosition ?? -1, 42, accuracy: 0.001)
-    }
-
-    // MARK: - Helper
-
-    private func createTrack(duration: Double, scrobbled: Bool = false) -> Track {
-        Track(
-            id: UUID(),
-            artist: "Test Artist",
-            album: "Test Album",
-            name: "Test Track",
-            timestamp: 1704441600,
-            duration: duration,
-            sourceService: .lastfm,
-            scrobbled: scrobbled,
-            blacklisted: false,
-            serviceInfo: [:],
-            artwork: nil,
-            imageUrl: nil
-        )
     }
 }

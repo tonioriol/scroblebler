@@ -24,57 +24,6 @@ final class FullFlowE2ETests: XCTestCase {
         try? await OfflineQueue.shared.clear()
     }
     
-    // MARK: - Full Playback Flow Tests
-    
-    func testPlayTo95Percent_Scrobbles() async throws {
-        // This test validates the complete flow:
-        // 1. Play track
-        // 2. Track reaches 95% played
-        // 3. Scrobble is triggered
-        
-        // Setup: Play track
-        let duration = 431.0 // Hey Jude duration (7:11)
-        let _ = simulator.playTrack(
-            artist: "The Beatles",
-            title: "Hey Jude",
-            duration: duration
-        )
-        
-        // Advance to 95% (410 seconds)
-        let scrobblePoint = duration * 0.95
-        simulator.advanceTime(scrobblePoint)
-        
-        // Verify position
-        let currentPosition = simulator.getCurrentPosition()
-        XCTAssertGreaterThanOrEqual(currentPosition, scrobblePoint, "Should be at 95%")
-        
-        // In production, Watcher would detect this and call ScrobbleManager.scrobbleAll()
-        // The scrobble threshold is: 95% AND >= 30 seconds AND not already scrobbled
-        
-        let percentPlayed = (currentPosition / duration) * 100
-        XCTAssertGreaterThanOrEqual(percentPlayed, 95.0, "Should meet scrobble threshold")
-    }
-    
-    func testShortTrack_NotScrobbled() async {
-        // Tracks under 30 seconds should not be scrobbled
-        let shortDuration = 25.0
-        let _ = simulator.playTrack(
-            artist: "Short Artist",
-            title: "Short Track",
-            duration: shortDuration
-        )
-        
-        // Play to 100%
-        simulator.advanceTime(shortDuration)
-        
-        // Verify complete
-        let currentPosition = simulator.getCurrentPosition()
-        XCTAssertGreaterThanOrEqual(currentPosition, shortDuration)
-        
-        // In production, Watcher checks: duration >= 30s
-        XCTAssertLessThan(shortDuration, 30.0, "Track too short to scrobble")
-    }
-    
     // MARK: - Pause and Resume Tests
     
     func testPauseResume_MaintainsProgress() async {
@@ -103,11 +52,8 @@ final class FullFlowE2ETests: XCTestCase {
         
         // Resume
         simulator.resume()
-        simulator.advanceTime(195) // Continue to 95% (285s total)
-        
-        let finalPosition = simulator.getCurrentPosition()
-        let percentPlayed = (finalPosition / duration) * 100
-        XCTAssertGreaterThanOrEqual(percentPlayed, 95.0, "Should reach scrobble threshold after resume")
+        simulator.advanceTime(195)
+        XCTAssertGreaterThanOrEqual(simulator.getCurrentPosition(), 295.0, "Should continue from where it paused")
     }
     
     // MARK: - Seek Tests
@@ -135,36 +81,6 @@ final class FullFlowE2ETests: XCTestCase {
         // This ensures repeated listening to same section counts toward scrobble
         
         XCTAssertGreaterThan(maxPosition, newPosition, "Max position should be higher than current after seek back")
-    }
-    
-    // MARK: - Track Change Tests
-    
-    func testTrackChange_TriggersScrobbleOfPrevious() async {
-        // Setup: Play first track to 95%
-        let duration1 = 240.0
-        let _ = simulator.playTrack(
-            artist: "Track 1 Artist",
-            title: "Track 1",
-            duration: duration1
-        )
-        
-        simulator.advanceTime(duration1 * 0.95)
-        let position1 = simulator.getCurrentPosition()
-        let percent1 = (position1 / duration1) * 100
-        
-        // Verify reached scrobble threshold
-        XCTAssertGreaterThanOrEqual(percent1, 95.0, "First track should reach scrobble threshold")
-        
-        // Change to new track (this should trigger scrobble of previous)
-        let _ = simulator.playTrack(
-            artist: "Track 2 Artist",
-            title: "Track 2",
-            duration: 200.0
-        )
-        
-        // In production, Watcher detects track change and checks if previous should scrobble
-        let currentPosition = simulator.getCurrentPosition()
-        XCTAssertLessThan(currentPosition, 10.0, "New track should start from beginning")
     }
     
     // MARK: - Offline Scenario Tests
