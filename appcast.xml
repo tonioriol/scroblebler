@@ -179,5 +179,24 @@
                type="application/octet-stream"
                sparkle:edSignature="QL+Y0+WLUzPxatMkf4Vd//sLphN9BBEzUai0RttWKO2OnJDbGLvRBa6wQrI6CvkdS9CpibTSUh/hB/SGHqchCg==" length="6947085" />
 </item>
+            <item>
+    <title>Scroblebler 1.4.0</title>
+    <pubDate>Sat, 26 Dec 2026 12:14:26 +0000</pubDate>
+    <sparkle:version>1.4.0</sparkle:version>
+    <sparkle:shortVersionString>1.4.0</sparkle:shortVersionString>
+    <sparkle:minimumSystemVersion>11.0</sparkle:minimumSystemVersion>
+    <description><![CDATA[<h3>Scroblebler 1.4.0</h3>
+<h4>Features</h4>
+<ul>
+<li><b>scrobble:</b> Count a track after half of it or 4 minutes</li>
+</ul>
+<h4>Miscellaneous Chores</h4>
+<ul>
+<li><b>version:</b> V1.4.0</li>
+</ul>]]></description>
+    <enclosure url="https://github.com/tonioriol/scroblebler/releases/download/v1.4.0/Scroblebler-v1.4.0.zip"
+               type="application/octet-stream"
+               sparkle:edSignature="WehDTgrM/MbVV7Hzb974SUDERLRWXsiTLvIuHQ2q1lHOhzrqUSJB9tYo8Zw5mxQTe3bAJESRansFVni5N8GcCw==" length="6947023" />
+</item>
     </channel>
 </rss>
