@@ -3,6 +3,19 @@ All notable changes to this project will be documented in this file.
 See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v1.3.1](https://github.com/tonioriol/scroblebler/compare/c58e07d164aa9e79f422c1f01803d3b1f41d77f8..v1.3.1) - 2026-12-25
+#### Bug Fixes
+- (**backfill**) never bring back a play undone in the app - ([9b52ee0](https://github.com/tonioriol/scroblebler/commit/9b52ee06139bde92bc0309d9f8554c5d51b7e570)) - Toni Oriol
+- (**backfill**) remember handled plays, match paused plays and report scrobbles Last.fm ignores - ([3a83e13](https://github.com/tonioriol/scroblebler/commit/3a83e13085c9ea525c58c9393b80cfa8b24b0247)) - Toni Oriol
+- (**backfill**) scrobble late library plays by a fixed start date instead of play counts - ([91eb6d6](https://github.com/tonioriol/scroblebler/commit/91eb6d6bae462fc40c760c8255ec03dcff8b8da1)) - Toni Oriol
+- (**backfill**) scrobble library plays that sync days late by watching play counts - ([f6697b1](https://github.com/tonioriol/scroblebler/commit/f6697b1c7b0a254b89225f4c75ad95e7f525f66e)) - Toni Oriol
+- (**cask**) state the minimum macOS as a symbol, not a deprecated string comparison - ([c58e07d](https://github.com/tonioriol/scroblebler/commit/c58e07d164aa9e79f422c1f01803d3b1f41d77f8)) - Toni Oriol
+- (**lastfm**) send newlines as signed so titles with line breaks are not rejected as an invalid signature - ([7fb5df3](https://github.com/tonioriol/scroblebler/commit/7fb5df36d01cf3c951c6ea0f4815d8f04374c1ac)) - Toni Oriol
+#### Documentation
+- (**agents**) say the test home does not redirect UserDefaults - ([a163077](https://github.com/tonioriol/scroblebler/commit/a1630773bd04cf61990331bf45e282dd6b28aacb)) - Toni Oriol
+
+- - -
+
 ## [v1.3.0](https://github.com/tonioriol/scroblebler/compare/62d6d466c3285bc053920ae6617f60c8d63a88bc..v1.3.0) - 2026-12-24
 #### Features
 - (**blacklist**) list blacklisted tracks in the services panel - ([5d6e4a7](https://github.com/tonioriol/scroblebler/commit/5d6e4a7808c90fd714ffb58a29c23e087485025b)) - Toni Oriol

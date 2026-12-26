@@ -1,6 +1,6 @@
 cask "scroblebler" do
-  version "1.3.0"
-  sha256 "e044d454d3bf4ce9bc8a706e0e786dfdcf4ece7c6dcf668f77928d5a26881c22"
+  version "1.3.1"
+  sha256 "8b2fe84e6a3826da212104c2078be1c7ada58cc178a1d0c82a311a241965c13f"
 
   url "https://github.com/tonioriol/scroblebler/releases/download/v#{version}/Scroblebler-v#{version}.zip"
   name "Scroblebler"
