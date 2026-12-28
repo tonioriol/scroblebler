@@ -198,5 +198,29 @@
                type="application/octet-stream"
                sparkle:edSignature="WehDTgrM/MbVV7Hzb974SUDERLRWXsiTLvIuHQ2q1lHOhzrqUSJB9tYo8Zw5mxQTe3bAJESRansFVni5N8GcCw==" length="6947023" />
 </item>
+            <item>
+    <title>Scroblebler 1.5.0</title>
+    <pubDate>Mon, 28 Dec 2026 18:53:01 +0000</pubDate>
+    <sparkle:version>1.5.0</sparkle:version>
+    <sparkle:shortVersionString>1.5.0</sparkle:shortVersionString>
+    <sparkle:minimumSystemVersion>11.0</sparkle:minimumSystemVersion>
+    <description><![CDATA[<h3>Scroblebler 1.5.0</h3>
+<h4>Continuous Integration</h4>
+<ul>
+<li><b>release:</b> Install the ready-made cocogitto binary, Homebrew&#x27;s is broken on Intel Macs</li>
+<li><b>release:</b> Build on GitHub&#x27;s Intel Macs, its ARM ones have no free capacity</li>
+</ul>
+<h4>Features</h4>
+<ul>
+<li><b>scrobble:</b> Count Qobuz plays shown in Now Playing by qobuz-now-playing</li>
+</ul>
+<h4>Miscellaneous Chores</h4>
+<ul>
+<li><b>version:</b> V1.5.0</li>
+</ul>]]></description>
+    <enclosure url="https://github.com/tonioriol/scroblebler/releases/download/v1.5.0/Scroblebler-v1.5.0.zip"
+               type="application/octet-stream"
+               sparkle:edSignature="aeylVIfJOYvspVF9TMcqNgHjum8lZbR32HszdViYg5qMem4STk6Ta1cVcAKo1IkOvFB4mhdZYf3yFRsD5A70Ag==" length="6947124" />
+</item>
     </channel>
 </rss>
