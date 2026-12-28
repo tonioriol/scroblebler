@@ -71,7 +71,10 @@ jobs:
           persist-credentials: true
 
       - name: Install Cocogitto
-        run: brew install cocogitto
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/cocogitto/cocogitto/releases/download/7.0.0/cocogitto-7.0.0-x86_64-apple-darwin.tar.gz \
+            | tar xz --strip-components 1 -C /usr/local/bin x86_64-apple-darwin/cog
 
       - name: Configure git for release commit
         run: |
