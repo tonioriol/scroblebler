@@ -94,6 +94,7 @@ class MusicLibraryBackfill {
             let since = max(firstRun, now.addingTimeInterval(-Self.maxDelay))
             var handled = Set(UserDefaults.standard.array(forKey: Self.handledKey) as? [Int] ?? [])
 
+            Defaults.shared.addSeenMusicApp("com.apple.Music")
             let library = try await fetchRecentlyPlayed()
             let tracks = Self.plays(in: library, since: since, handled: handled)
             Logger.info("🎵 Found \(tracks.count) new plays since \(since) among \(library.count) tracks from Music library", log: Logger.sync)

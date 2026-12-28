@@ -727,6 +727,7 @@ end tell
         // Only overwrite when we actually have a bundle id.
         if let bundleId = status.bundleIdentifier, !bundleId.isEmpty {
             currentBundleIdentifier = bundleId
+            Defaults.shared.addSeenMusicApp(bundleId)
         }
 
         // Update player state.

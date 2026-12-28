@@ -14,6 +14,7 @@ Scroblebler is a native macOS application that scrobbles tracks from any media p
 - **Service-Specific Branding**: Visual indicators for each scrobbling service with logos and colors
 - **Track Loving**: Love/unlove tracks directly from the app
 - **Blacklist Management**: Blacklist tracks to prevent unwanted scrobbles
+- **Music Apps**: Choose which apps are scrobbled. Known music players start on, everything else (browsers included) starts off
 - **Undo Support**: Undo recent scrobbles with reliable web-based Last.fm deletion
 - **Play Count Display**: View play counts for your tracks
 - **Listening History**: Browse your full scrobble history with infinite scroll, offset-based pagination, and background backfill

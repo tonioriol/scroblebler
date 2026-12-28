@@ -39,7 +39,19 @@ class Defaults: ObservableObject {
         }
     }
 
+    /// Bundle ids of the apps seen playing something, listed in the settings.
+    @Published private(set) var seenMusicApps: [String] = [] {
+        didSet { defaults.set(seenMusicApps, forKey: "seenMusicApps") }
+    }
+
+    /// Apps the user switched on or off in the settings, by bundle id.
+    @Published private var musicAppChoices: [String: Bool] = [:] {
+        didSet { defaults.set(musicAppChoices, forKey: "musicAppChoices") }
+    }
+
     init() {
+        seenMusicApps = defaults.stringArray(forKey: "seenMusicApps") ?? []
+        musicAppChoices = defaults.dictionary(forKey: "musicAppChoices") as? [String: Bool] ?? [:]
         firstRun = defaults.string(forKey: "firstRun") == nil
         picture = defaults.data(forKey: "picture")
 
@@ -281,6 +293,23 @@ class Defaults: ObservableObject {
     func reset() {
         serviceCredentials = []
         picture = nil
+    }
+
+    // MARK: - Music apps
+
+    func addSeenMusicApp(_ bundleId: String) {
+        if !seenMusicApps.contains(bundleId) {
+            seenMusicApps.append(bundleId)
+        }
+    }
+
+    /// Whether plays from this app are scrobbled: the user's choice, else on for known music players.
+    func isMusicAppEnabled(_ bundleId: String) -> Bool {
+        musicAppChoices[bundleId] ?? MusicValidator.trustedPlayers.contains(bundleId)
+    }
+
+    func toggleMusicApp(_ bundleId: String, enabled: Bool) {
+        musicAppChoices[bundleId] = enabled
     }
 
     // MARK: - Blacklist

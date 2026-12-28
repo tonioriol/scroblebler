@@ -8,8 +8,8 @@ import Foundation
 actor MusicValidator {
     static let shared = MusicValidator()
 
-    /// Known music player bundles that never need validation.
-    private static let trustedPlayers: Set<String> = [
+    /// Known music player bundles, scrobbled unless the user switches them off.
+    static let trustedPlayers: Set<String> = [
         "com.apple.Music",
         "com.spotify.client",
         "com.roon.Roon",
@@ -37,19 +37,18 @@ actor MusicValidator {
 
     /// Returns `true` if the track should be scrobbled.
     ///
-    /// - Known music players skip validation entirely.
+    /// - Plays from an app are scrobbled if that app is on in the settings, without validation.
     /// - Cached results are returned immediately.
     /// - Otherwise queries the MBID Mapper, falling back to local DB + heuristics.
     func shouldScrobble(artist: String, track: String, album: String, sourceBundle: String?) async -> Bool {
-        // 1. Trusted music players — always scrobble
-        let isTrusted = sourceBundle.map { Self.trustedPlayers.contains($0) } ?? false
-        if isTrusted { return true }
-
-        // 2. Has a known source but NOT trusted → deny
-        //    (browsers, Discord, Zoom, etc. — Web Scrobbler handles browser music)
-        if sourceBundle != nil {
-            Logger.info("MusicValidator: untrusted source '\(sourceBundle!)' — blocking \(artist) - \(track)", log: Logger.playback)
-            return false
+        // 1. Known source → the user's choice in the settings
+        //    (browsers, Discord, Zoom, etc. start off — Web Scrobbler handles browser music)
+        if let sourceBundle {
+            let isEnabled = await MainActor.run { Defaults.shared.isMusicAppEnabled(sourceBundle) }
+            if !isEnabled {
+                Logger.info("MusicValidator: source '\(sourceBundle)' is off — blocking \(artist) - \(track)", log: Logger.playback)
+            }
+            return isEnabled
         }
 
         let key = cacheKey(artist: artist, track: track)

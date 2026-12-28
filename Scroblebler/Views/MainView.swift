@@ -442,6 +442,7 @@ struct MainView: View {
                 }
 
                 BlacklistedTracksView()
+                MusicAppsView()
             }
             .padding(.horizontal)
             .padding(.top)
