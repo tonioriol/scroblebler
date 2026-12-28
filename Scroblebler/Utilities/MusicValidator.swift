@@ -19,6 +19,7 @@ actor MusicValidator {
         "com.tidal.desktop",
         "com.amazon.music",
         "com.deezer.macOS",
+        "com.qobuz.desktop",  // publishes Now Playing only with qobuz-now-playing installed
         "com.clementine-player.clementine",
         "org.videolan.vlc",
         "com.vox.vox",
