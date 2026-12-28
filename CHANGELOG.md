@@ -3,6 +3,15 @@ All notable changes to this project will be documented in this file.
 See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v1.5.0](https://github.com/tonioriol/scroblebler/compare/350f414327e0a15526bb69ca2a97f25bda7e3b81..v1.5.0) - 2026-12-28
+#### Features
+- (**scrobble**) count Qobuz plays shown in Now Playing by qobuz-now-playing - ([350f414](https://github.com/tonioriol/scroblebler/commit/350f414327e0a15526bb69ca2a97f25bda7e3b81)) - Toni Oriol
+#### Continuous Integration
+- (**release**) install the ready-made cocogitto binary, Homebrew's is broken on Intel Macs - ([66f152f](https://github.com/tonioriol/scroblebler/commit/66f152f1cea92a5d038fa567a7d3f768e2223d0e)) - Toni Oriol
+- (**release**) build on GitHub's Intel Macs, its ARM ones have no free capacity - ([2eb627c](https://github.com/tonioriol/scroblebler/commit/2eb627ce257f76554c9f6dfc5e9878759537464e)) - Toni Oriol
+
+- - -
+
 ## [v1.4.0](https://github.com/tonioriol/scroblebler/compare/6bfb6a46846d353253c1967a3cdc4e8fe8f0bb00..v1.4.0) - 2026-12-26
 #### Features
 - (**scrobble**) count a track after half of it or 4 minutes - ([6bfb6a4](https://github.com/tonioriol/scroblebler/commit/6bfb6a46846d353253c1967a3cdc4e8fe8f0bb00)) - Toni Oriol
