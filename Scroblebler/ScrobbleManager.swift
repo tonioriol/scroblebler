@@ -229,6 +229,11 @@ class ScrobbleManager: ObservableObject {
             return listen
         }
 
+        if let app = listen.sourceBundle, await !MainActor.run(body: { Defaults.shared.isMusicAppEnabled(app) }) {
+            Logger.info("Update now playing skipped (\(app) is off): \(listen.track) by \(listen.artist)", log: Logger.playback)
+            return listen
+        }
+
         let enabledServices = Defaults.shared.enabledServices
 
         await withTaskGroup(of: Void.self) { group in
