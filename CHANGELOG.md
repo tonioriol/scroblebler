@@ -3,6 +3,14 @@ All notable changes to this project will be documented in this file.
 See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v1.6.0](https://github.com/tonioriol/scroblebler/compare/f717e91204ed3c59b3916b066da8c59eedea029a..v1.6.0) - 2026-12-29
+#### Features
+- (**settings**) choose which apps are scrobbled - ([f717e91](https://github.com/tonioriol/scroblebler/commit/f717e91204ed3c59b3916b066da8c59eedea029a)) - Toni Oriol
+#### Bug Fixes
+- (**settings**) don't show switched-off apps as now playing - ([ddb776a](https://github.com/tonioriol/scroblebler/commit/ddb776a34db6b261177bc4333e5759cf8d5a9783)) - Toni Oriol
+
+- - -
+
 ## [v1.5.0](https://github.com/tonioriol/scroblebler/compare/350f414327e0a15526bb69ca2a97f25bda7e3b81..v1.5.0) - 2026-12-28
 #### Features
 - (**scrobble**) count Qobuz plays shown in Now Playing by qobuz-now-playing - ([350f414](https://github.com/tonioriol/scroblebler/commit/350f414327e0a15526bb69ca2a97f25bda7e3b81)) - Toni Oriol
