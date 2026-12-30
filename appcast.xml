@@ -222,5 +222,28 @@
                type="application/octet-stream"
                sparkle:edSignature="aeylVIfJOYvspVF9TMcqNgHjum8lZbR32HszdViYg5qMem4STk6Ta1cVcAKo1IkOvFB4mhdZYf3yFRsD5A70Ag==" length="6947124" />
 </item>
+            <item>
+    <title>Scroblebler 1.6.0</title>
+    <pubDate>Wed, 30 Dec 2026 23:35:50 +0000</pubDate>
+    <sparkle:version>1.6.0</sparkle:version>
+    <sparkle:shortVersionString>1.6.0</sparkle:shortVersionString>
+    <sparkle:minimumSystemVersion>11.0</sparkle:minimumSystemVersion>
+    <description><![CDATA[<h3>Scroblebler 1.6.0</h3>
+<h4>Bug Fixes</h4>
+<ul>
+<li><b>settings:</b> Don&#x27;t show switched-off apps as now playing</li>
+</ul>
+<h4>Features</h4>
+<ul>
+<li><b>settings:</b> Choose which apps are scrobbled</li>
+</ul>
+<h4>Miscellaneous Chores</h4>
+<ul>
+<li><b>version:</b> V1.6.0</li>
+</ul>]]></description>
+    <enclosure url="https://github.com/tonioriol/scroblebler/releases/download/v1.6.0/Scroblebler-v1.6.0.zip"
+               type="application/octet-stream"
+               sparkle:edSignature="ZZC9MNEzsKtIR+Cd1amNp4vzcPpEbfMqlowiZbpgi9QvwOmTQFN28eFIpLNpRq5uy7H2tistdD5JcDUZnLUGAw==" length="6979457" />
+</item>
     </channel>
 </rss>
