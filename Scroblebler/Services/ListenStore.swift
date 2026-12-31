@@ -257,8 +257,8 @@ class ListenStore: ObservableObject {
         try await updateServiceState(listenId: listenId, service: service, state: state)
     }
 
-    /// Mark service as failed
-    func markFailed(listenId: Int64, service: String, error: String) async throws {
+    /// Mark service as failed. An outage doesn't count as a try, so the listen is retried until the service is back.
+    func markFailed(listenId: Int64, service: String, error: Error) async throws {
         let existingState: ServiceSyncState? = try? await db.asyncRead { db in
             guard let listen = try Listen.fetchOne(db, key: listenId) else { return nil }
             return listen.services[service]
@@ -266,8 +266,8 @@ class ListenStore: ObservableObject {
 
         var state = existingState ?? ServiceSyncState(status: .failed)
         state.status = .failed
-        state.error = error
-        state.retryCount = (existingState?.retryCount ?? 0) + 1
+        state.error = error.localizedDescription
+        if !NetworkClient.isOutage(error) { state.retryCount += 1 }
         state.lastAttemptAt = Date.nowISO8601()
         try await updateServiceState(listenId: listenId, service: service, state: state)
     }

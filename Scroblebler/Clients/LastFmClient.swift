@@ -4,7 +4,7 @@ import CryptoKit
 
 class LastFmClient: ObservableObject, ScrobbleClient {
     enum Error: Swift.Error {
-        case httpError(Data, HTTPURLResponse)
+        case httpError(Int)
         case unexpectedResponse
         case invalidResponseType
         case responseMissingKey(String)
@@ -465,7 +465,7 @@ class LastFmClient: ObservableObject, ScrobbleClient {
             throw Error.apiError(apiError.error, apiError.message)
         }
         if httpResponse.statusCode >= 400 {
-            throw Error.httpError(data, httpResponse)
+            throw Error.httpError(httpResponse.statusCode)
         }
 
         return data
@@ -509,8 +509,19 @@ extension LastFmClient.Error: LocalizedError {
         case .apiError(33, _): return "Last.fm now limits this feature to apps with a Pro subscription."
         case .apiError(_, let message): return message
         case .scrobbleIgnored(let reason): return reason
-        case .httpError(_, let response): return "The server answered with HTTP \(response.statusCode)."
+        case .httpError(let status): return "The server answered with HTTP \(status)."
         default: return "The server sent an unexpected response."
+        }
+    }
+}
+
+extension LastFmClient.Error: ServiceError {
+    /// Codes from https://www.last.fm/api/errorcodes: backend failed, offline, temporary error, rate limit.
+    var isOutage: Bool {
+        switch self {
+        case .apiError(let code, _): return [8, 11, 16, 29].contains(code)
+        case .httpError(let status): return status == 429 || status >= 500
+        default: return false
         }
     }
 }

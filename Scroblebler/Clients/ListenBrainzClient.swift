@@ -18,7 +18,7 @@ fileprivate final class Locked<State>: @unchecked Sendable {
 }
 
 class ListenBrainzClient: ObservableObject, ScrobbleClient {
-    enum Error: Swift.Error {
+    enum Error: ServiceError {
         case invalidToken
         case serverError(String)
         case unavailable(String)

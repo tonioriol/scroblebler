@@ -379,7 +379,7 @@ class SyncEngine {
                 try? await store.markFailed(
                     listenId: listenId,
                     service: service.rawValue,
-                    error: error.localizedDescription
+                    error: error
                 )
             }
         }

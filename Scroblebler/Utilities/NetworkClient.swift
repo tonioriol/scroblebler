@@ -1,9 +1,20 @@
 import Foundation
 
+/// An error from a scrobbling service.
+protocol ServiceError: Error {
+    /// The service is down or busy: the same request can work later.
+    var isOutage: Bool { get }
+}
+
 /// Reusable network client with exponential backoff retry logic
 enum NetworkClient {
     enum RetryError: Error {
         case maxRetriesExceeded
+    }
+
+    /// True when the service couldn't be reached or is down, false when it refused the request.
+    static func isOutage(_ error: Error) -> Bool {
+        error is URLError || (error as? ServiceError)?.isOutage == true
     }
 
     /// Execute a network request with exponential backoff retry logic
