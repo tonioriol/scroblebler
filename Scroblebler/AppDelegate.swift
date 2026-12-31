@@ -19,6 +19,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
         logLaunch()
+        SpotifyPlayer.listenForSongs()
 
         contextMenu = NSMenu()
         launchAtLoginItem = NSMenuItem(title: "Launch at Login", action: #selector(self.toggleLaunchAtLogin), keyEquivalent: "")

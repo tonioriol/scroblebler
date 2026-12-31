@@ -52,6 +52,7 @@ struct Listen: Identifiable, Codable, Equatable {
     /// Intentionally NOT persisted to SQLite (and not included in Codable keys) to avoid storing large blobs.
     var artwork: Data?
     var sourceBundle: String?  // Bundle ID of app that played the track
+    var spotifyAddress: String? = nil  // "spotify:track:…", for songs played in Spotify
     // NOTE: Images are loaded lazily from Cover Art Archive using releaseMbid
     // We don't store service-specific image URLs - CAA is service-agnostic
 
@@ -95,6 +96,7 @@ struct Listen: Identifiable, Codable, Equatable {
         case releaseMbid
         case imageUrl
         case sourceBundle
+        case spotifyAddress
         case createdAt
         case updatedAt
     }

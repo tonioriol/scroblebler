@@ -33,6 +33,7 @@ struct HistoryItem: View {
     private enum PlaybackState {
         case idle
         case success
+        case searching
         case failed
     }
 
@@ -161,22 +162,24 @@ struct HistoryItem: View {
         switch playbackState {
         case .idle: return "play.fill"
         case .success: return "checkmark"
+        case .searching: return "magnifyingglass"
         case .failed: return "xmark"
         }
     }
 
     private var iconColor: Color {
         switch playbackState {
-        case .idle, .success: return .white
+        case .idle, .success, .searching: return .white
         case .failed: return .red
         }
     }
 
     private var tooltipText: String {
         switch playbackState {
-        case .idle: return "Play in Apple Music"
+        case .idle: return "Play"
         case .success: return "Playing..."
-        case .failed: return "Track not found in library"
+        case .searching: return "Searching in Spotify"
+        case .failed: return "Couldn't play this song"
         }
     }
 
@@ -185,9 +188,9 @@ struct HistoryItem: View {
 
         Task {
             do {
-                try HistoryPlay.playTrack(artist: track.artist, track: track.track)
+                let outcome = try await HistoryPlay.play(track)
                 Logger.info("Successfully initiated playback for '\(track.track)' by '\(track.artist)'")
-                playbackState = .success
+                playbackState = outcome == .playing ? .success : .searching
 
                 // Reset icon after 2 seconds
                 try? await Task.sleep(nanoseconds: 2_000_000_000)

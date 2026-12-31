@@ -93,6 +93,7 @@ extension Listen: FetchableRecord, MutablePersistableRecord {
         static let releaseMbid = Column("release_mbid")
         static let imageUrl = Column("image_url")
         static let sourceBundle = Column("source_bundle")
+        static let spotifyAddress = Column("spotify_address")
         static let createdAt = Column("created_at")
         static let updatedAt = Column("updated_at")
     }
@@ -110,6 +111,7 @@ extension Listen: FetchableRecord, MutablePersistableRecord {
         container[Columns.releaseMbid] = releaseMbid
         container[Columns.imageUrl] = imageUrl
         container[Columns.sourceBundle] = sourceBundle
+        container[Columns.spotifyAddress] = spotifyAddress
         container[Columns.createdAt] = createdAt
         container[Columns.updatedAt] = updatedAt
     }
@@ -134,6 +136,7 @@ extension Listen: FetchableRecord, MutablePersistableRecord {
         imageUrl = row[Columns.imageUrl]
         artwork = nil
         sourceBundle = row[Columns.sourceBundle]
+        spotifyAddress = row[Columns.spotifyAddress]
         createdAt = row[Columns.createdAt]
         updatedAt = row[Columns.updatedAt]
     }

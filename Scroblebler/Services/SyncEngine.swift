@@ -93,6 +93,7 @@ class SyncEngine {
 
         // 1. Convert to Listen with pending status for all enabled services
         var newListen = nowPlaying
+        newListen.spotifyAddress = await SpotifyPlayer.announcedAddress(for: nowPlaying)
         let enabledServices = Defaults.shared.enabledServices.map { $0.service }
 
         for service in enabledServices {

@@ -18,6 +18,7 @@ Scroblebler is a native macOS application that scrobbles tracks from any media p
 - **Undo Support**: Undo recent scrobbles. On Last.fm this needs your password and may not be available, see [Last.fm limits](#lastfm-limits)
 - **Problem Reports**: The app keeps a log on your Mac. "Report a Problem…" in the settings, or in the right-click menu of the menu bar icon, saves a copy. Check it, then attach it to a [new issue](https://github.com/tonioriol/scroblebler/issues/new)
 - **Play Count Display**: View play counts for your tracks
+- **Play Again**: Play a song from your history, in Apple Music (if it's in your library) or Spotify. If Spotify's version isn't found, Spotify opens with the song searched
 - **Listening History**: Browse your full scrobble history with infinite scroll, offset-based pagination, and background backfill
 - **Profile View**: View your scrobbling profile with avatar and statistics
 - **Album Artwork**: Display album artwork with disk-persistent caching and Last.fm fallback

@@ -146,6 +146,12 @@ class LocalDatabase {
             try db.drop(table: "listenbrainz_cache_meta")
         }
 
+        migrator.registerMigration("v7_listens_spotify_address") { db in
+            try db.alter(table: "listens") { t in
+                t.add(column: "spotify_address", .text)  // Plays the exact song again
+            }
+        }
+
         return migrator
     }
 

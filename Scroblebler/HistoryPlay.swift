@@ -1,20 +1,42 @@
 import Foundation
 import AppKit
 
-/// Utility for playing tracks from history using AppleScript
+/// Plays songs from the history, in Apple Music or Spotify
+@MainActor
 enum HistoryPlay {
     enum PlaybackError: Error {
         case trackNotFound
         case musicNotRunning
+        case playerNotInstalled
         case scriptExecutionFailed(String)
     }
     
-    /// Play a track in Apple Music by artist and title
-    /// - Parameters:
-    ///   - artist: The artist name
-    ///   - track: The track name
-    /// - Throws: PlaybackError if the track cannot be played
-    static func playTrack(artist: String, track: String) throws {
+    enum Outcome {
+        case playing
+        case searching  // The player opened with the song searched
+    }
+
+    private static let appleMusic = "com.apple.Music"
+
+    static func play(_ listen: Listen) async throws -> Outcome {
+        if try await player(for: listen) == SpotifyPlayer.bundleIdentifier {
+            return try await SpotifyPlayer.play(listen)
+        }
+        try playInAppleMusic(artist: listen.artist, track: listen.track)
+        return .playing
+    }
+
+    /// The app the song was played in. When that is unknown or can't be told what to play,
+    /// whichever of Apple Music and Spotify was used last.
+    static func player(for listen: Listen) async throws -> String {
+        let players = [appleMusic, SpotifyPlayer.bundleIdentifier]
+        for app in [listen.sourceBundle, ListenStore.shared.currentListen?.sourceBundle] {
+            if let app, players.contains(app) { return app }
+        }
+        return try await ListenStore.shared.lastSource(among: players) ?? appleMusic
+    }
+
+    private static func playInAppleMusic(artist: String, track: String) throws {
         Logger.info("🎵 MusicPlayer: Searching for track='\(track)' artist='\(artist)'", log: Logger.playback)
         
         // Escape single quotes in artist and track names for AppleScript
@@ -66,6 +88,15 @@ enum HistoryPlay {
         end tell
         """
         
+        if try run(script) == "NOT_FOUND" {
+            throw PlaybackError.trackNotFound
+        }
+
+        Logger.info("✅ Playing track from Apple Music: \(artist) - \(track)", log: Logger.playback)
+    }
+
+    /// Runs an AppleScript and returns its answer
+    static func run(_ script: String) throws -> String {
         var error: NSDictionary?
         guard let scriptObject = NSAppleScript(source: script) else {
             throw PlaybackError.scriptExecutionFailed("Failed to create AppleScript")
@@ -83,13 +114,6 @@ enum HistoryPlay {
             throw PlaybackError.scriptExecutionFailed(errorMessage)
         }
         
-        let resultString = result.stringValue ?? ""
-        
-        if resultString == "NOT_FOUND" {
-            throw PlaybackError.trackNotFound
-        }
-        
-        let source = resultString.contains("LIBRARY") ? "Library" : "Apple Music"
-        Logger.info("✅ Playing track from \(source): \(artist) - \(track)", log: Logger.playback)
+        return result.stringValue ?? ""
     }
 }

@@ -365,6 +365,17 @@ class ListenStore: ObservableObject {
         try await updateServiceState(listenId: listenId, service: service, state: state)
     }
 
+    /// The one of these apps that played the most recent listen
+    func lastSource(among apps: [String]) async throws -> String? {
+        try await db.asyncRead { db in
+            try Listen
+                .filter(apps.contains(Listen.Columns.sourceBundle))
+                .order(Listen.Columns.listenedAt.desc)
+                .fetchOne(db)?
+                .sourceBundle
+        }
+    }
+
     // MARK: - Bulk Operations
 
     /// Get recent listens
