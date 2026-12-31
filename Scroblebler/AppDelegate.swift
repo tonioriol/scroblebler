@@ -136,8 +136,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     @objc func togglePopover(_ sender: AnyObject?) {
         if let button = self.statusBarItem.button {
-            let event = NSApp.currentEvent!
-            if event.type == NSEvent.EventType.rightMouseUp {
+            // VoiceOver presses the icon without a mouse event
+            if let event = NSApp.currentEvent, event.type == NSEvent.EventType.rightMouseUp {
                 if self.popover.isShown {
                     closePopover()
                 }
