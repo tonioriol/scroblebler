@@ -4,20 +4,26 @@ cask "scroblebler" do
 
   url "https://github.com/tonioriol/scroblebler/releases/download/v#{version}/Scroblebler-v#{version}.zip"
   name "Scroblebler"
-  desc "Last.fm scrobbler for macOS Music app"
+  desc "Menu bar scrobbler for Last.fm, ListenBrainz and Libre.fm"
   homepage "https://github.com/tonioriol/scroblebler"
 
   livecheck do
-    url :homepage
+    url :url
     strategy :github_latest
   end
 
-  depends_on macos: :big_sur
+  auto_updates true
+  depends_on :macos
 
   app "Scroblebler.app"
 
   zap trash: [
-    "~/Library/Preferences/com.tonioriol.Scroblebler.plist",
     "~/Library/Application Support/Scroblebler",
+    "~/Library/Caches/com.tonioriol.scroblebler",
+    "~/Library/HTTPStorages/com.tonioriol.scroblebler",
+    "~/Library/HTTPStorages/com.tonioriol.scroblebler.binarycookies",
+    "~/Library/Logs/Scroblebler",
+    "~/Library/Preferences/com.tonioriol.scroblebler.plist",
+    "~/Library/WebKit/com.tonioriol.scroblebler",
   ]
 end
