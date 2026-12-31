@@ -3,6 +3,7 @@ import SwiftUI
 struct PasswordInputSheet: View {
     @Binding var password: String
     let username: String
+    let error: String?
     let onSubmit: () -> Void
     let onSkip: () -> Void
     
@@ -30,10 +31,17 @@ struct PasswordInputSheet: View {
                         .frame(width: 280, height: 30)
                 }
                 
-                Text("This enables web-based scrobble deletion. You can skip this and add it later.")
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.leading)
+                if let error {
+                    Text("\(error) Your plays are still sent to Last.fm.")
+                        .font(.caption)
+                        .foregroundColor(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("You can skip this and add it later. Your plays are sent to Last.fm either way.")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             
             HStack(spacing: 12) {
@@ -50,6 +58,6 @@ struct PasswordInputSheet: View {
             }
         }
         .padding(40)
-        .frame(width: 350, height: 290)
+        .frame(width: 350)
     }
 }

@@ -189,7 +189,7 @@ class LastFmClient: ObservableObject, ScrobbleClient {
         guard let webClient = webClient, webClient.isAuthenticated,
               let username = self.username else {
             Logger.error("Web client not available for deletion (not yet authenticated?)", log: Logger.scrobbling)
-            throw Error.apiError(29, "Last.fm web client not authenticated — will retry")
+            throw Error.apiError(29, "Scroblebler isn't logged in to Last.fm's website, so it can't delete plays there. Click the key next to your Last.fm account in the settings.")
         }
 
         Logger.debug("Deleting scrobble via web client: \(identifier.artist) - \(identifier.track)", log: Logger.scrobbling)

@@ -7,7 +7,7 @@ Scroblebler is a native macOS application that scrobbles tracks from any media p
 ## Features
 
 - **Universal Source Support**: Scrobbles from any media player via MediaRemote (Apple Music, Spotify, browsers, etc.)
-- **Smart Music Detection**: Automatically filters out non-music content (YouTube videos, podcasts, tech talks) using the ListenBrainz MBID Mapper with a fallback chain (trusted players → cache → API → local DB → album heuristic → fail-closed)
+- **Smart Music Detection**: Keeps videos and podcasts out. Each app has its own switch in the settings, and imported plays without an album are checked with ListenBrainz
 - **Multiple Scrobbling Services**: Support for Last.fm, ListenBrainz, and Libre.fm
 - **Unidirectional Sync**: Sync your listening history from a primary service to secondary services
 - **Periodic Background Sync**: Automatically retries pending/failed operations every 60 seconds
@@ -15,7 +15,7 @@ Scroblebler is a native macOS application that scrobbles tracks from any media p
 - **Track Loving**: Love/unlove tracks directly from the app
 - **Blacklist Management**: Blacklist tracks to prevent unwanted scrobbles
 - **Music Apps**: Choose which apps are scrobbled. Known music players start on, everything else (browsers included) starts off
-- **Undo Support**: Undo recent scrobbles with reliable web-based Last.fm deletion
+- **Undo Support**: Undo recent scrobbles. On Last.fm this needs your password and may not be available, see [Last.fm limits](#lastfm-limits)
 - **Play Count Display**: View play counts for your tracks
 - **Listening History**: Browse your full scrobble history with infinite scroll, offset-based pagination, and background backfill
 - **Profile View**: View your scrobbling profile with avatar and statistics
@@ -92,6 +92,11 @@ Media playback control and detection uses [mediaremote-adapter](https://github.c
 Yep. I know! There's not much one can do with the API, and even Last.fm's tokens are [available
 on their repository](https://github.com/lastfm/lastfm-desktop/blob/9ae84cf4ab204a92e6953abe14026df70c140519/lib/unicorn/UnicornCoreApplication.cpp#L58)
 
+## Last.fm limits
+
+- Since December 2026 Last.fm only lets apps like this one send scrobbles and the song playing now. Your Last.fm history, profile, play counts and loved tracks can't be loaded, and loving a track doesn't reach Last.fm. ListenBrainz and Libre.fm aren't affected, and the plays Scroblebler has kept on your Mac stay.
+- Deleting a scrobble from Last.fm goes through their website with your password. When the website asks for a robot check, Scroblebler can't delete there and tells you so. Your plays are still sent.
+
 ## Known Issues
 
 - Music.app may restart immediately after quiting. I intend to fix this in the near future.
@@ -106,14 +111,14 @@ on their repository](https://github.com/lastfm/lastfm-desktop/blob/9ae84cf4ab204
 - [x] Testing.
 - [x] Links in now playing for lastfm not working.
 - [x] Display full date on hover.
-- [x] Detect non music playback (from browser, podcasts, videos, system sounds) — MusicValidator with MBID Mapper.
-- [x] Filter out YouTube / non-music browser content — MusicValidator fail-closed for untrusted sources.
+- [x] Detect non music playback (from browser, podcasts, videos, system sounds).
+- [x] Filter out YouTube / non-music browser content with a switch for each app.
 - [x] Local-first storage + sync engine (store scrobbles locally, offline queue, background sync to multiple services). This should fix ListenBrainz cache losing scrobbles, enable retry for unsynced scrobbles, make undo/sync state consistent, and allow caching history locally.
 - [x] Taking 10+ seconds to load.
 - [x] Stop the constant reloading of images on scroll in history view.
 - [x] Fix progress bar jumping UI, animation of bar screwing up when opening/closing app.
 - [x] Stop requesting images and stuff every time we click in the progress bar.
-- [ ] Fix UI for password request for Last.fm.
+- [x] Fix UI for password request for Last.fm.
 - [x] Display blacklisted tracks somewhere, otherwise we have no way of knowing which tracks were blacklisted.
 - [x] Auto-update.
 - [ ] Add macOS notification center alerts (for track change, for API failures...).

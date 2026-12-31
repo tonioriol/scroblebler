@@ -2,10 +2,11 @@ import Foundation
 
 class LastFmWebClient {
     enum Error: Swift.Error {
-        case httpError(Data, HTTPURLResponse)
+        case httpError(Int)
         case unexpectedResponse
         case missingCookie(String)
         case authenticationFailed(String)
+        case robotCheck
     }
 
     // Web session credentials
@@ -17,11 +18,10 @@ class LastFmWebClient {
     private let session: URLSession
     private let loginURL = "https://www.last.fm/login"
 
-    init(username: String) {
+    init(username: String, configuration config: URLSessionConfiguration = .default) {
         self.username = username
 
-        // Create a custom URLSession configuration with cookie persistence
-        let config = URLSessionConfiguration.default
+        // Cookies are kept between launches
         config.httpCookieStorage = HTTPCookieStorage.shared
         config.httpCookieAcceptPolicy = .always
         config.httpShouldSetCookies = true
@@ -38,7 +38,7 @@ class LastFmWebClient {
         var loginPageRequest = URLRequest(url: loginPageURL)
         loginPageRequest.httpMethod = "GET"
 
-        let (_, loginPageResponse) = try await session.data(for: loginPageRequest)
+        let (loginPage, loginPageResponse) = try await session.data(for: loginPageRequest)
         guard loginPageResponse is HTTPURLResponse else {
             throw Error.unexpectedResponse
         }
@@ -53,7 +53,7 @@ class LastFmWebClient {
         }
 
         guard let csrfToken = self.csrfToken else {
-            throw Error.missingCookie("csrftoken")
+            throw Self.isRobotCheck(loginPage) ? Error.robotCheck : Error.missingCookie("csrftoken")
         }
 
         // Step 2: Perform login POST request
@@ -71,13 +71,15 @@ class LastFmWebClient {
         ]
         loginRequest.httpBody = formComponents.query?.data(using: .utf8)
 
-        let (_, loginResponse) = try await session.data(for: loginRequest)
+        let (loginAnswer, loginResponse) = try await session.data(for: loginRequest)
         guard let loginHttpResponse = loginResponse as? HTTPURLResponse else {
             throw Error.unexpectedResponse
         }
 
+        // A login stored earlier stays good when this one meets the robot check
+        let robotCheck = Self.isRobotCheck(loginAnswer)
         // Check for successful login (redirect or 200)
-        if loginHttpResponse.statusCode != 200 {
+        if loginHttpResponse.statusCode != 200 && !robotCheck {
             throw Error.authenticationFailed("Login failed with status \(loginHttpResponse.statusCode)")
         }
 
@@ -95,7 +97,7 @@ class LastFmWebClient {
         }
 
         guard self.sessionId != nil else {
-            throw Error.missingCookie("sessionid")
+            throw robotCheck ? Error.robotCheck : Error.missingCookie("sessionid")
         }
 
         self.username = username
@@ -139,8 +141,11 @@ class LastFmWebClient {
             throw Error.unexpectedResponse
         }
 
+        if Self.isRobotCheck(data) {
+            throw Error.robotCheck
+        }
         if httpResponse.statusCode >= 400 {
-            throw Error.httpError(data, httpResponse)
+            throw Error.httpError(httpResponse.statusCode)
         }
 
         // Parse JSON response to validate deletion success
@@ -166,6 +171,11 @@ class LastFmWebClient {
 
     // MARK: - Helper Methods
 
+    /// Last.fm's website sometimes answers with a page only a browser can get past.
+    private static func isRobotCheck(_ data: Data) -> Bool {
+        String(decoding: data, as: UTF8.self).contains("<title>Client Challenge</title>")
+    }
+
     /// Check if web session is authenticated
     var isAuthenticated: Bool {
         return csrfToken != nil && sessionId != nil
@@ -175,5 +185,17 @@ class LastFmWebClient {
     func setCredentials(csrfToken: String, sessionId: String) {
         self.csrfToken = csrfToken
         self.sessionId = sessionId
+    }
+}
+
+extension LastFmWebClient.Error: LocalizedError {
+    var errorDescription: String? {
+        switch self {
+        case .robotCheck: return "Last.fm's website asked for a robot check, which Scroblebler can't pass, so it can't delete plays there."
+        case .missingCookie("sessionid"): return "Last.fm didn't accept the login. Check your password and try again."
+        case .httpError(let status): return "Last.fm's website answered with HTTP \(status)."
+        case .authenticationFailed(let message): return message
+        default: return "Last.fm's website sent an unexpected answer."
+        }
     }
 }

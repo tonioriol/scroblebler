@@ -11,8 +11,7 @@ struct MainView: View {
     @State private var tokenInput = ""
     @State private var passwordInput = ""
     @State private var showPasswordSheet = false
-    @State private var pendingLastFmUsername: String?
-    @State private var showWebClientPasswordSheet = false
+    @State private var passwordError: String?
     @State private var currentPage = 1
     @State private var isLoadingMore = false
     @State private var hasMoreTracks = true
@@ -184,29 +183,12 @@ struct MainView: View {
             )
         }
         .sheet(isPresented: $showPasswordSheet) {
-            if let username = pendingLastFmUsername {
-                PasswordInputSheet(
-                    password: $passwordInput,
-                    username: username,
-                    onSubmit: { Task { await submitPassword() } },
-                    onSkip: {
-                        showPasswordSheet = false
-                        pendingLastFmUsername = nil
-                        passwordInput = ""
-                    }
-                )
-            }
-        }
-        .sheet(isPresented: $showWebClientPasswordSheet) {
             PasswordInputSheet(
                 password: $passwordInput,
-                username: pendingLastFmUsername ?? "",
-                onSubmit: { Task { await submitWebClientPassword() } },
-                onSkip: {
-                    showWebClientPasswordSheet = false
-                    pendingLastFmUsername = nil
-                    passwordInput = ""
-                }
+                username: defaults.credentials(for: .lastfm)?.username ?? "",
+                error: passwordError,
+                onSubmit: { Task { await submitPassword() } },
+                onSkip: closePasswordSheet
             )
         }
     }
@@ -435,8 +417,7 @@ struct MainView: View {
                             defaults.mainServicePreference = service
                         },
                         onSetupWebClient: service == .lastfm ? {
-                            pendingLastFmUsername = defaults.credentials(for: .lastfm)?.username
-                            showWebClientPasswordSheet = true
+                            showPasswordSheet = true
                         } : nil
                     )
                 }
@@ -925,7 +906,6 @@ struct MainView: View {
 
             // Prompt for password to enable web deletion
             await MainActor.run {
-                pendingLastFmUsername = credentials.username
                 loginService = nil
                 showPasswordSheet = true
             }
@@ -963,70 +943,27 @@ struct MainView: View {
         }
     }
 
+    @MainActor
     private func submitPassword() async {
+        guard let username = defaults.credentials(for: .lastfm)?.username else { return }
         let password = passwordInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !password.isEmpty, let username = pendingLastFmUsername else {
-            await MainActor.run {
-                showPasswordSheet = false
-                pendingLastFmUsername = nil
-                passwordInput = ""
-            }
-            return
-        }
-
+        passwordError = nil
         do {
             try await serviceManager.setupLastFmWebClient(password: password)
-
-            // Store password in Keychain for future use
+            // Remembered for the next launch
             try KeychainHelper.shared.savePassword(username: username, password: password)
-            Logger.info("Last.fm web client setup successful - undo functionality enabled", log: Logger.authentication)
-
-            await MainActor.run {
-                showPasswordSheet = false
-                pendingLastFmUsername = nil
-                passwordInput = ""
-            }
+            closePasswordSheet()
         } catch {
             Logger.error("Failed to setup Last.fm web client: \(error)", log: Logger.authentication)
-            await MainActor.run {
-                showPasswordSheet = false
-                pendingLastFmUsername = nil
-                passwordInput = ""
-            }
+            // The sheet may have been closed meanwhile
+            if showPasswordSheet { passwordError = error.localizedDescription }
         }
     }
 
-    private func submitWebClientPassword() async {
-        let password = passwordInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !password.isEmpty, let username = pendingLastFmUsername else {
-            await MainActor.run {
-                showWebClientPasswordSheet = false
-                pendingLastFmUsername = nil
-                passwordInput = ""
-            }
-            return
-        }
-
-        do {
-            try await serviceManager.setupLastFmWebClient(password: password)
-
-            // Store password in Keychain for future use
-            try KeychainHelper.shared.savePassword(username: username, password: password)
-            Logger.info("Last.fm web client setup successful - undo functionality enabled", log: Logger.authentication)
-
-            await MainActor.run {
-                showWebClientPasswordSheet = false
-                pendingLastFmUsername = nil
-                passwordInput = ""
-            }
-        } catch {
-            Logger.error("Failed to setup Last.fm web client: \(error)", log: Logger.authentication)
-            await MainActor.run {
-                showWebClientPasswordSheet = false
-                pendingLastFmUsername = nil
-                passwordInput = ""
-            }
-        }
+    private func closePasswordSheet() {
+        showPasswordSheet = false
+        passwordInput = ""
+        passwordError = nil
     }
 
     // invalidateCache() removed (no longer needed)
