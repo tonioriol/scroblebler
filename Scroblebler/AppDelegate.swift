@@ -18,6 +18,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var updater: SparkleUpdaterController?
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
+        logLaunch()
+
         contextMenu = NSMenu()
         launchAtLoginItem = NSMenuItem(title: "Launch at Login", action: #selector(self.toggleLaunchAtLogin), keyEquivalent: "")
         launchAtLoginItem.target = self
@@ -30,6 +32,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         updateLaunchAtLogin()
 
         contextMenu.addItem(.separator())
+
+        let reportItem = NSMenuItem(title: "Report a Problem…", action: #selector(self.reportProblem), keyEquivalent: "")
+        reportItem.target = self
+        contextMenu.addItem(reportItem)
 
         let quitItem = NSMenuItem(title: "Quit Scroblebler", action: #selector(self.applicationQuit), keyEquivalent: "")
         quitItem.target = self
@@ -91,6 +97,34 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    private func logLaunch() {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "unknown"
+        let services = Defaults.shared.serviceCredentials
+            .map { "\($0.service.displayName) (\($0.isEnabled ? "on" : "off"))" }
+            .joined(separator: ", ")
+        Logger.info(
+            "Launched Scroblebler \(version) on macOS \(ProcessInfo.processInfo.operatingSystemVersionString), services: \(services)",
+            log: Logger.lifecycle
+        )
+
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: nil) { _ in
+            Logger.info("Mac going to sleep", log: Logger.lifecycle)
+        }
+        workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: nil) { _ in
+            Logger.info("Mac woke up", log: Logger.lifecycle)
+        }
+    }
+
+    // A launch without this line before it means the app crashed or was killed.
+    func applicationWillTerminate(_ notification: Notification) {
+        Logger.info("Quit", log: Logger.lifecycle)
+    }
+
+    @MainActor @objc func reportProblem() {
+        ProblemReport.show()
+    }
+
     func updateLaunchAtLogin() {
         if LaunchAtStartup.launchAtStartup {
             launchAtLoginItem.state = .on
@@ -118,6 +152,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                         popoverWindow.collectionBehavior = .fullScreenAuxiliary
                         popoverWindow.makeKey()
                     }
+                    Logger.debug("Window opened", log: Logger.ui)
                     NotificationCenter.default.post(name: NSNotification.Name("ScrobleblerDidShow"), object: nil)
 
                     // When the UI is shown, try flushing any pending backlog.
@@ -154,6 +189,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func popoverWillClose(_ notification: Notification) {
         stopMonitoring()
+        Logger.debug("Window closed", log: Logger.ui)
         NotificationCenter.default.post(name: NSNotification.Name("ScrobleblerWillHide"), object: nil)
     }
 
@@ -170,6 +206,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             LaunchAtStartup.launchAtStartup = true
         }
         updateLaunchAtLogin()
+        Logger.info("Launch at Login set to \(LaunchAtStartup.launchAtStartup)", log: Logger.ui)
     }
 
 }

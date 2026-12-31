@@ -80,7 +80,7 @@ struct AlbumArtwork: View {
 
         guard let url = URL(string: imageUrl) else { return }
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
+            let (data, response) = try await URLSession.shared.loggedData(from: url)
             if let http = response as? HTTPURLResponse, http.statusCode == 404 {
                 ImageCache.shared.markFailed(imageUrl)
                 await tryFallbacks(cacheAlsoAs: imageUrl)
@@ -120,7 +120,7 @@ struct AlbumArtwork: View {
         }
 
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
+            let (data, _) = try await URLSession.shared.loggedData(from: url)
             ImageCache.shared.set(cacheKey, data: data)
             if let key = originalUrl { ImageCache.shared.set(key, data: data) }
             await MainActor.run { loadTrigger.toggle() }
@@ -149,7 +149,7 @@ struct AlbumArtwork: View {
         }
 
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
+            let (data, _) = try await URLSession.shared.loggedData(from: url)
             ImageCache.shared.set(cacheKey, data: data)
             if let key = originalUrl { ImageCache.shared.set(key, data: data) }
             await MainActor.run { loadTrigger.toggle() }

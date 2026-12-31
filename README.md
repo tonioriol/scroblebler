@@ -16,6 +16,7 @@ Scroblebler is a native macOS application that scrobbles tracks from any media p
 - **Blacklist Management**: Blacklist tracks to prevent unwanted scrobbles
 - **Music Apps**: Choose which apps are scrobbled. Known music players start on, everything else (browsers included) starts off
 - **Undo Support**: Undo recent scrobbles. On Last.fm this needs your password and may not be available, see [Last.fm limits](#lastfm-limits)
+- **Problem Reports**: The app keeps a log on your Mac. "Report a Problem…" in the settings, or in the right-click menu of the menu bar icon, saves a copy. Check it, then attach it to a [new issue](https://github.com/tonioriol/scroblebler/issues/new)
 - **Play Count Display**: View play counts for your tracks
 - **Listening History**: Browse your full scrobble history with infinite scroll, offset-based pagination, and background backfill
 - **Profile View**: View your scrobbling profile with avatar and statistics

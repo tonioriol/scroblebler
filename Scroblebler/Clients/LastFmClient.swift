@@ -413,7 +413,7 @@ class LastFmClient: ObservableObject, ScrobbleClient {
             return nil
         }
 
-        let (imageData, _) = try await URLSession.shared.data(from: url)
+        let (imageData, _) = try await URLSession.shared.loggedData(from: url)
         return imageData
     }
 
@@ -447,7 +447,8 @@ class LastFmClient: ObservableObject, ScrobbleClient {
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
 
         let preparedArgs = prepareCall(method: method, args: args)
-        Logger.debug("Last.fm API call: method=\(method), args=\(args)", log: Logger.network)
+        let loggable = args.filter { !["sk", "token"].contains($0.key) }
+        Logger.debug("\(baseURL.host ?? "") call: method=\(method), args=\(loggable)", log: Logger.network)
 
         var formComponents = URLComponents()
         formComponents.queryItems = preparedArgs.map {
@@ -455,7 +456,7 @@ class LastFmClient: ObservableObject, ScrobbleClient {
         }
         request.httpBody = formComponents.query?.data(using: .utf8)
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.shared.loggedData(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw Error.unexpectedResponse
         }

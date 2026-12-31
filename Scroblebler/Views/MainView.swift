@@ -414,6 +414,7 @@ struct MainView: View {
                             defaults.toggleService(service, enabled: enabled)
                         },
                         onSetMain: {
+                            Logger.info("Main service set to \(service.displayName)", log: Logger.ui)
                             defaults.mainServicePreference = service
                         },
                         onSetupWebClient: service == .lastfm ? {
@@ -424,6 +425,12 @@ struct MainView: View {
 
                 BlacklistedTracksView()
                 MusicAppsView()
+
+                HStack {
+                    Button("Report a Problem…") { ProblemReport.show() }
+                        .buttonStyle(.link)
+                    Spacer()
+                }
             }
             .padding(.horizontal)
             .padding(.top)
@@ -773,13 +780,13 @@ struct MainView: View {
                     group.addTask {
                         guard let url = URL(string: imageUrl) else { return }
                         do {
-                            let (data, response) = try await URLSession.shared.data(from: url)
+                            let (data, response) = try await URLSession.shared.loggedData(from: url)
                             if let http = response as? HTTPURLResponse, http.statusCode == 404 {
                                 ImageCache.shared.markFailed(imageUrl)
                                 // Try Last.fm fallback during preload
                                 if let fallbackUrl = await CoverArt.lastFmImageUrl(artist: artist, album: album),
                                    let fUrl = URL(string: fallbackUrl) {
-                                    if let (fData, _) = try? await URLSession.shared.data(from: fUrl) {
+                                    if let (fData, _) = try? await URLSession.shared.loggedData(from: fUrl) {
                                         let cacheKey = "lastfm:\(artist)|\(album)"
                                         ImageCache.shared.set(cacheKey, data: fData)
                                         ImageCache.shared.set(imageUrl, data: fData)
@@ -802,7 +809,7 @@ struct MainView: View {
                     group.addTask {
                         if let fallbackUrl = await CoverArt.lastFmImageUrl(artist: artist, album: album),
                            let url = URL(string: fallbackUrl) {
-                            if let (data, _) = try? await URLSession.shared.data(from: url) {
+                            if let (data, _) = try? await URLSession.shared.loggedData(from: url) {
                                 ImageCache.shared.set(cacheKey, data: data)
                             }
                         } else {

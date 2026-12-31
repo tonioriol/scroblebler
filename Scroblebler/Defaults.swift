@@ -170,6 +170,7 @@ class Defaults: ObservableObject {
     }
 
     func addOrUpdateCredentials(_ credentials: ServiceCredentials) {
+        Logger.info("Connected \(credentials.service.displayName) as \(credentials.username)", log: Logger.authentication)
         if let index = serviceCredentials.firstIndex(where: { $0.service == credentials.service }) {
             serviceCredentials[index] = credentials
         } else {
@@ -185,6 +186,7 @@ class Defaults: ObservableObject {
     }
 
     func removeCredentials(for service: ScrobbleService) {
+        Logger.info("Logged out of \(service.displayName)", log: Logger.authentication)
         serviceCredentials.removeAll { $0.service == service }
 
         // Clear main preference if removing the main service
@@ -203,6 +205,7 @@ class Defaults: ObservableObject {
     }
 
     func toggleService(_ service: ScrobbleService, enabled: Bool) {
+        Logger.info("\(service.displayName) turned \(enabled ? "on" : "off")", log: Logger.ui)
         if let index = serviceCredentials.firstIndex(where: { $0.service == service }) {
             serviceCredentials[index].isEnabled = enabled
             // An import may have completed without this service while it was off.
@@ -309,6 +312,7 @@ class Defaults: ObservableObject {
     }
 
     func toggleMusicApp(_ bundleId: String, enabled: Bool) {
+        Logger.info("Music app \(bundleId) turned \(enabled ? "on" : "off")", log: Logger.ui)
         musicAppChoices[bundleId] = enabled
     }
 

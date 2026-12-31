@@ -38,7 +38,7 @@ enum CoverArt {
 
         guard let url = components.url else { return nil }
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
+            let (data, _) = try await URLSession.shared.loggedData(from: url)
             let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
             let trackDict = json?["track"] as? [String: Any]
             // track.getInfo returns album.image array
@@ -64,7 +64,7 @@ enum CoverArt {
 
         guard let url = components.url else { return nil }
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
+            let (data, _) = try await URLSession.shared.loggedData(from: url)
             let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
             let albumDict = json?["album"] as? [String: Any]
             let images = albumDict?["image"] as? [[String: Any]] ?? []

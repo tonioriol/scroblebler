@@ -53,6 +53,7 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
 
     func completeAuthentication(token: String) async throws -> (username: String, sessionKey: String, profileUrl: String?, isSubscriber: Bool) {
         let trimmedToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        LogFile.shared.hide(trimmedToken)
         guard !trimmedToken.isEmpty else {
             throw Error.invalidToken
         }
@@ -61,7 +62,7 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
         request.httpMethod = "GET"
         request.setValue("Token \(trimmedToken)", forHTTPHeaderField: "Authorization")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.shared.loggedData(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw Error.serverError("Invalid response from validate-token endpoint")
         }
@@ -301,7 +302,7 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
         request.setValue("ScrobleblerApp/1.0 (contact@example.com)", forHTTPHeaderField: "User-Agent")
 
         do {
-            let (data, _) = try await URLSession.shared.data(for: request)
+            let (data, _) = try await URLSession.shared.loggedData(for: request)
             let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
             let recordings = json?["recordings"] as? [[String: Any]]
             return recordings?.first?["id"] as? String
@@ -329,7 +330,7 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
         request.setValue("Token \(token)", forHTTPHeaderField: "Authorization")
 
         await rateLimiter.waitIfNeeded()
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.shared.loggedData(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw Error.serverError("Invalid response")
         }
@@ -445,7 +446,7 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
 
         let encodedUsername = username.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? username
         let url = baseURL.appendingPathComponent("user/\(encodedUsername)/listen-count")
-        let (data, _) = try await URLSession.shared.data(from: url)
+        let (data, _) = try await URLSession.shared.loggedData(from: url)
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let payload = json?["payload"] as? [String: Any]
         let count = payload?["count"] as? Int ?? 0
@@ -478,7 +479,7 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
             URLQueryItem(name: "count", value: "\(limit)")
         ]
 
-        let (data, _) = try await URLSession.shared.data(from: components.url!)
+        let (data, _) = try await URLSession.shared.loggedData(from: components.url!)
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let payload = json?["payload"] as? [String: Any]
         let artists = payload?["artists"] as? [[String: Any]] ?? []
@@ -508,7 +509,7 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
             URLQueryItem(name: "count", value: "\(limit)")
         ]
 
-        let (data, _) = try await URLSession.shared.data(from: components.url!)
+        let (data, _) = try await URLSession.shared.loggedData(from: components.url!)
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let payload = json?["payload"] as? [String: Any]
         let releases = payload?["releases"] as? [[String: Any]] ?? []
@@ -544,7 +545,7 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
             URLQueryItem(name: "offset", value: "\(offset)")
         ]
 
-        let (data, _) = try await URLSession.shared.data(from: components.url!)
+        let (data, _) = try await URLSession.shared.loggedData(from: components.url!)
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let payload = json?["payload"] as? [String: Any]
         let recordings = payload?["recordings"] as? [[String: Any]] ?? []
@@ -598,7 +599,7 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
         request.httpMethod = "GET"
         request.setValue("Token \(token)", forHTTPHeaderField: "Authorization")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.shared.loggedData(for: request)
         guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
             return false
         }
@@ -622,7 +623,7 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.shared.loggedData(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw Error.serverError("Invalid response")
         }
@@ -658,7 +659,7 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
 
     /// Throws on an error reply, which would otherwise look like the end of the history.
     private func fetchListens(from url: URL) async throws -> [[String: Any]] {
-        let (data, response) = try await URLSession.shared.data(from: url)
+        let (data, response) = try await URLSession.shared.loggedData(from: url)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
             throw status >= 500 ? Error.unavailable("HTTP \(status)") : Error.serverError("HTTP \(status)")

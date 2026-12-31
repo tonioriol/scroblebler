@@ -1,35 +1,49 @@
 import Foundation
 import os.log
 
+/// Writes to the macOS log and to the app's own log file.
 enum Logger {
-    private static let subsystem = Bundle.main.bundleIdentifier ?? "com.tonioriol.scroblebler"
-    
-    // Category loggers
-    static let scrobbling = OSLog(subsystem: subsystem, category: "Scrobbling")
-    static let network = OSLog(subsystem: subsystem, category: "Network")
-    static let merge = OSLog(subsystem: subsystem, category: "Merge")
-    static let cache = OSLog(subsystem: subsystem, category: "Cache")
-    static let ui = OSLog(subsystem: subsystem, category: "UI")
-    static let authentication = OSLog(subsystem: subsystem, category: "Authentication")
-    static let sync = OSLog(subsystem: subsystem, category: "Sync")
-    static let api = OSLog(subsystem: subsystem, category: "API")
-    static let playback = OSLog(subsystem: subsystem, category: "Playback")
-    static let lifecycle = OSLog(subsystem: subsystem, category: "Lifecycle")
-    
-    // Convenience methods
-    static func debug(_ message: String, log: OSLog = .default) {
-        os_log("%{public}@", log: log, type: .debug, message)
+    struct Category {
+        let name: String
+        let osLog: OSLog
+
+        init(_ name: String) {
+            self.name = name
+            osLog = OSLog(subsystem: Bundle.main.bundleIdentifier ?? "com.tonioriol.scroblebler", category: name)
+        }
     }
-    
-    static func info(_ message: String, log: OSLog = .default) {
-        os_log("%{public}@", log: log, type: .info, message)
+
+    static let general = Category("General")
+    static let scrobbling = Category("Scrobbling")
+    static let network = Category("Network")
+    static let merge = Category("Merge")
+    static let cache = Category("Cache")
+    static let ui = Category("UI")
+    static let authentication = Category("Authentication")
+    static let sync = Category("Sync")
+    static let api = Category("API")
+    static let playback = Category("Playback")
+    static let lifecycle = Category("Lifecycle")
+    static let database = Category("Database")
+
+    static func debug(_ message: String, log: Category = general) {
+        write(message, log, .debug, "DEBUG")
     }
-    
-    static func error(_ message: String, log: OSLog = .default) {
-        os_log("%{public}@", log: log, type: .error, message)
+
+    static func info(_ message: String, log: Category = general) {
+        write(message, log, .info, "INFO")
     }
-    
-    static func fault(_ message: String, log: OSLog = .default) {
-        os_log("%{public}@", log: log, type: .fault, message)
+
+    static func error(_ message: String, log: Category = general) {
+        write(message, log, .error, "ERROR")
+    }
+
+    static func fault(_ message: String, log: Category = general) {
+        write(message, log, .fault, "FAULT")
+    }
+
+    private static func write(_ message: String, _ category: Category, _ type: OSLogType, _ level: String) {
+        os_log("%{public}@", log: category.osLog, type: type, message)
+        LogFile.shared.append("\(level) [\(category.name)] \(message)")
     }
 }

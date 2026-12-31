@@ -25,6 +25,7 @@ class MediaControl {
             return
         }
 
+        Logger.info("Player command: \(command)", log: Logger.playback)
         watcher?.notifyCommandSent(command)
 
         switch command {

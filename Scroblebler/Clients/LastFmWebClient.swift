@@ -38,7 +38,7 @@ class LastFmWebClient {
         var loginPageRequest = URLRequest(url: loginPageURL)
         loginPageRequest.httpMethod = "GET"
 
-        let (loginPage, loginPageResponse) = try await session.data(for: loginPageRequest)
+        let (loginPage, loginPageResponse) = try await session.loggedData(for: loginPageRequest)
         guard loginPageResponse is HTTPURLResponse else {
             throw Error.unexpectedResponse
         }
@@ -71,7 +71,7 @@ class LastFmWebClient {
         ]
         loginRequest.httpBody = formComponents.query?.data(using: .utf8)
 
-        let (loginAnswer, loginResponse) = try await session.data(for: loginRequest)
+        let (loginAnswer, loginResponse) = try await session.loggedData(for: loginRequest)
         guard let loginHttpResponse = loginResponse as? HTTPURLResponse else {
             throw Error.unexpectedResponse
         }
@@ -136,7 +136,7 @@ class LastFmWebClient {
         ]
         request.httpBody = formComponents.query?.data(using: .utf8)
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await session.loggedData(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw Error.unexpectedResponse
         }

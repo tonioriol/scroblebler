@@ -14,13 +14,17 @@ class LocalDatabase {
     }
 
     init(path: String = LocalDatabase.defaultPath) {
-        try? FileManager.default.createDirectory(
-            atPath: (path as NSString).deletingLastPathComponent,
-            withIntermediateDirectories: true
-        )
-
-        dbQueue = try! DatabaseQueue(path: path)
-        try! migrator.migrate(dbQueue)
+        do {
+            try FileManager.default.createDirectory(
+                atPath: (path as NSString).deletingLastPathComponent,
+                withIntermediateDirectories: true
+            )
+            dbQueue = try DatabaseQueue(path: path)
+            try migrator.migrate(dbQueue)
+        } catch {
+            Logger.fault("Can't open the database: \(error)", log: Logger.database)
+            fatalError("Can't open the database: \(error)")
+        }
     }
 
     var migrator: DatabaseMigrator {
@@ -147,19 +151,40 @@ class LocalDatabase {
 
     // Public interface
     func read<T>(_ block: (Database) throws -> T) throws -> T {
-        try dbQueue.read(block)
+        try logged("read") { try dbQueue.read(block) }
     }
 
     func write<T>(_ block: (Database) throws -> T) throws -> T {
-        try dbQueue.write(block)
+        try logged("write") { try dbQueue.write(block) }
     }
 
     func asyncRead<T>(_ block: @escaping @Sendable (Database) throws -> T) async throws -> T {
-        try await dbQueue.read(block)
+        try await logged("read") { try await dbQueue.read(block) }
     }
 
     func asyncWrite<T>(_ block: @escaping @Sendable (Database) throws -> T) async throws -> T {
-        try await dbQueue.write(block)
+        try await logged("write") { try await dbQueue.write(block) }
+    }
+
+    // Many callers ignore database errors with `try?`, so they are logged here.
+    private func logged<T>(_ action: String, _ body: () throws -> T) throws -> T {
+        do {
+            return try body()
+        } catch {
+            Logger.error("Database \(action) failed: \(error)", log: Logger.database)
+            throw error
+        }
+    }
+
+    private func logged<T>(_ action: String, _ body: () async throws -> T) async throws -> T {
+        do {
+            return try await body()
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            Logger.error("Database \(action) failed: \(error)", log: Logger.database)
+            throw error
+        }
     }
 }
 

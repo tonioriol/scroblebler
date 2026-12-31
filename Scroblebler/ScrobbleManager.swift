@@ -28,6 +28,7 @@ class ScrobbleManager: ObservableObject {
         for service in ScrobbleService.allCases {
             if let credentials = Defaults.shared.credentials(for: service),
                let serviceInstance = services[service] {
+                LogFile.shared.hide(credentials.token)
                 serviceInstance.client.setCredentials(username: credentials.username, sessionKey: credentials.token)
                 Logger.info("✅ Restored credentials for \(service.displayName): \(credentials.username)", log: Logger.authentication)
             } else {
@@ -55,7 +56,9 @@ class ScrobbleManager: ObservableObject {
         guard let serviceInstance = services[service] else {
             throw NSError(domain: "ScrobbleManager", code: 1, userInfo: [NSLocalizedDescriptionKey: "Service not found"])
         }
+        LogFile.shared.hide(token)
         let result = try await serviceInstance.client.completeAuthentication(token: token)
+        LogFile.shared.hide(result.sessionKey)
         return ServiceCredentials(
             service: service,
             token: result.sessionKey,

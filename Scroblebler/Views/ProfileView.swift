@@ -288,7 +288,7 @@ struct RemoteImage: View {
         
         Task {
             do {
-                let (data, _) = try await URLSession.shared.data(from: url)
+                let (data, _) = try await URLSession.shared.loggedData(from: url)
                 await MainActor.run {
                     self.image = NSImage(data: data)
                     isLoading = false
