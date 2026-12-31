@@ -35,10 +35,11 @@ struct MusicAppsView: View {
                             VStack(spacing: 6) {
                                 ForEach(defaults.seenMusicApps, id: \.self) { bundleId in
                                     MusicAppRow(bundleId: bundleId)
+                                        .frame(height: 16)
                                 }
                             }
                         }
-                        .frame(maxHeight: 130)
+                        .frame(maxHeight: min(CGFloat(defaults.seenMusicApps.count) * 22 - 6, 130))
                     }
                 }
                 .padding(.leading, 16)

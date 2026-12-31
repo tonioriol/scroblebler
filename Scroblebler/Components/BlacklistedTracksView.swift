@@ -46,11 +46,12 @@ struct BlacklistedTracksView: View {
                                     Spacer()
                                     BlacklistButton(artist: entry.artist, track: entry.track)
                                 }
+                                .frame(height: 32)
                             }
                         }
                         .padding(.leading, 16)
                     }
-                    .frame(maxHeight: 130)
+                    .frame(maxHeight: min(CGFloat(entries.count) * 38 - 6, 130))
                 }
             }
         }

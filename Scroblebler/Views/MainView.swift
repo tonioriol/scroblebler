@@ -389,6 +389,8 @@ struct MainView: View {
                     }
                 }
             }
+            // Leaves room for the lists that unfold in the settings below.
+            .layoutPriority(-1)
             Divider()
         }
     }
