@@ -3,6 +3,19 @@ All notable changes to this project will be documented in this file.
 See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v1.7.0](https://github.com/tonioriol/scroblebler/compare/e2d684cd011c043c2eaecbd8af6599c19ee4c013..v1.7.0) - 2026-12-31
+#### Features
+- (**log**) keep a log on the Mac and let users save it to report a problem - ([3a57408](https://github.com/tonioriol/scroblebler/commit/3a574086edcd6fc801bc14721a6a25c4a5fa7543)) - Toni Oriol
+#### Bug Fixes
+- (**backfill**) don't scrobble the last song twice after a pause - ([98341d2](https://github.com/tonioriol/scroblebler/commit/98341d233d23f48210eb69bf2b021e8a71ec32b3)) - Toni Oriol
+- (**build**) ship the licence with the app - ([e2d684c](https://github.com/tonioriol/scroblebler/commit/e2d684cd011c043c2eaecbd8af6599c19ee4c013)) - Toni Oriol
+- (**cask**) correct the description and remove every file on zap - ([10f9314](https://github.com/tonioriol/scroblebler/commit/10f9314210b8d62289636d9be471aca1310528ca)) - Toni Oriol
+- (**lastfm**) say why deleting isn't available when the website asks for a robot check - ([a78232d](https://github.com/tonioriol/scroblebler/commit/a78232da61956a1495f0ec82b2e14403a26be59e)) - Toni Oriol
+- (**listenbrainz**) look songs up on the current server instead of the closed one - ([1d9f8df](https://github.com/tonioriol/scroblebler/commit/1d9f8df82f427d84abed51503bc3f4ffa6c97861)) - Toni Oriol
+- (**sync**) keep retrying plays while a service is down - ([e9b1677](https://github.com/tonioriol/scroblebler/commit/e9b167730eda4c1196870a21416a825a6f43ce64)) - Toni Oriol
+
+- - -
+
 ## [v1.6.0](https://github.com/tonioriol/scroblebler/compare/f717e91204ed3c59b3916b066da8c59eedea029a..v1.6.0) - 2026-12-29
 #### Features
 - (**settings**) choose which apps are scrobbled - ([f717e91](https://github.com/tonioriol/scroblebler/commit/f717e91204ed3c59b3916b066da8c59eedea029a)) - Toni Oriol
