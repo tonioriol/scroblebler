@@ -3,6 +3,15 @@ All notable changes to this project will be documented in this file.
 See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v1.8.0](https://github.com/tonioriol/scroblebler/compare/ee6b3aba5dd7e6782487d3008fdf204d3b5e6227..v1.8.0) - 2026-12-31
+#### Features
+- (**history**) play songs again in Spotify - ([063857a](https://github.com/tonioriol/scroblebler/commit/063857ae9808f2c333c404b51fdee4303df6feb5)) - Toni Oriol
+#### Bug Fixes
+- (**history**) let macOS ask for permission to control the music app - ([567d4ac](https://github.com/tonioriol/scroblebler/commit/567d4acc3320b06cd45918c87789e2e69c72f61f)) - Toni Oriol
+- (**settings**) give unfolded lists room above the history - ([ee6b3ab](https://github.com/tonioriol/scroblebler/commit/ee6b3aba5dd7e6782487d3008fdf204d3b5e6227)) - Toni Oriol
+
+- - -
+
 ## [v1.7.0](https://github.com/tonioriol/scroblebler/compare/e2d684cd011c043c2eaecbd8af6599c19ee4c013..v1.7.0) - 2026-12-31
 #### Features
 - (**log**) keep a log on the Mac and let users save it to report a problem - ([3a57408](https://github.com/tonioriol/scroblebler/commit/3a574086edcd6fc801bc14721a6a25c4a5fa7543)) - Toni Oriol
