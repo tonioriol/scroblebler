@@ -245,5 +245,33 @@
                type="application/octet-stream"
                sparkle:edSignature="ZZC9MNEzsKtIR+Cd1amNp4vzcPpEbfMqlowiZbpgi9QvwOmTQFN28eFIpLNpRq5uy7H2tistdD5JcDUZnLUGAw==" length="6979457" />
 </item>
+            <item>
+    <title>Scroblebler 1.7.0</title>
+    <pubDate>Thu, 31 Dec 2026 16:19:12 +0000</pubDate>
+    <sparkle:version>1.7.0</sparkle:version>
+    <sparkle:shortVersionString>1.7.0</sparkle:shortVersionString>
+    <sparkle:minimumSystemVersion>11.0</sparkle:minimumSystemVersion>
+    <description><![CDATA[<h3>Scroblebler 1.7.0</h3>
+<h4>Bug Fixes</h4>
+<ul>
+<li><b>lastfm:</b> Say why deleting isn&#x27;t available when the website asks for a robot check</li>
+<li><b>sync:</b> Keep retrying plays while a service is down</li>
+<li><b>listenbrainz:</b> Look songs up on the current server instead of the closed one</li>
+<li><b>backfill:</b> Don&#x27;t scrobble the last song twice after a pause</li>
+<li><b>cask:</b> Correct the description and remove every file on zap</li>
+<li><b>build:</b> Ship the licence with the app</li>
+</ul>
+<h4>Features</h4>
+<ul>
+<li><b>log:</b> Keep a log on the Mac and let users save it to report a problem</li>
+</ul>
+<h4>Miscellaneous Chores</h4>
+<ul>
+<li><b>version:</b> V1.7.0</li>
+</ul>]]></description>
+    <enclosure url="https://github.com/tonioriol/scroblebler/releases/download/v1.7.0/Scroblebler-v1.7.0.zip"
+               type="application/octet-stream"
+               sparkle:edSignature="7uqENfqzFHfIPpCKeAZTpLBoxaqlVH+Nbs0kQV1TU9dsb5uoCWqxAKe31QpXKMlEMcI9LO5efTnjdGwuJ8CDCg==" length="7000771" />
+</item>
     </channel>
 </rss>
