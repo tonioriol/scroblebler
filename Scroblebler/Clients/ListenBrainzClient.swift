@@ -21,6 +21,12 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
     enum Error: Swift.Error {
         case invalidToken
         case serverError(String)
+        case unavailable(String)
+
+        var isOutage: Bool {
+            if case .unavailable = self { return true }
+            return false
+        }
     }
 
     // Cache for recording playcounts
@@ -280,9 +286,8 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
     }
 
     private func lookupRecordingMBID(artist: String, track: String) async throws -> String? {
-        // Try MBID Mapper 2.0 first (fast fuzzy matching)
-        if let mbid = try? await lookupMBIDFromMapper(artist: artist, track: track, album: nil) {
-            return mbid.recordingMbid
+        if let mbid = try? await lookupRecording(artist: artist, track: track) {
+            return mbid
         }
 
         // Fallback to direct MusicBrainz search
@@ -306,83 +311,36 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
         }
     }
 
-    struct MapperResult {
-        let artistMbid: String?
-        let releaseMbid: String?
-        let recordingMbid: String?
-        let confidence: Double
-    }
+    /// The MusicBrainz id ListenBrainz matches to a song, or nil when it knows no such song.
+    /// Throws when there is no answer (no account connected, server down).
+    func lookupRecording(artist: String, track: String) async throws -> String? {
+        guard let token = self.token else {
+            throw Error.invalidToken
+        }
 
-    func lookupMBIDsForTrack(artist: String, track: String, album: String?) async throws -> MapperResult? {
-        return try await lookupMBIDFromMapper(artist: artist, track: track, album: album)
-    }
-
-    private func lookupMBIDFromMapper(artist: String, track: String, album: String?) async throws -> MapperResult? {
-        var components = URLComponents(string: "https://mapper.listenbrainz.org/mapping/lookup")!
-        var queryItems = [
-            URLQueryItem(name: "artist_credit_name", value: artist),
+        var components = URLComponents(url: baseURL.appendingPathComponent("metadata/lookup/"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "artist_name", value: artist),
             URLQueryItem(name: "recording_name", value: track)
         ]
-        if let album = album, !album.isEmpty {
-            queryItems.append(URLQueryItem(name: "release_name", value: album))
+        // Servers read a plain + as a space.
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        var request = URLRequest(url: components.url!, timeoutInterval: 10)
+        request.setValue("Token \(token)", forHTTPHeaderField: "Authorization")
+
+        await rateLimiter.waitIfNeeded()
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw Error.serverError("Invalid response")
         }
-        components.queryItems = queryItems
-
-        guard let url = components.url else { return nil }
-
-        do {
-            return try await NetworkClient.executeWithRetry(maxRetries: 3) {
-                let (data, response) = try await URLSession.shared.data(from: url)
-                guard let httpResponse = response as? HTTPURLResponse else {
-                    Logger.error("MBID Mapper: invalid HTTP response for '\(artist) - \(track)'", log: Logger.network)
-                    return nil
-                }
-
-                // 404 is a normal "no mapping found" outcome.
-                if httpResponse.statusCode == 404 {
-                    Logger.debug("MBID Mapper: no mapping (404) for '\(artist) - \(track)'", log: Logger.network)
-                    return nil
-                }
-
-                guard httpResponse.statusCode == 200 else {
-                    Logger.error("MBID Mapper: HTTP \(httpResponse.statusCode) for '\(artist) - \(track)'", log: Logger.network)
-                    return nil
-                }
-
-                let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-
-                let confidence = json?["confidence"] as? Double ?? 0.0
-
-                guard confidence > 0.5 else {
-                    Logger.debug("MBID Mapper: Low confidence (\(String(format: "%.2f", confidence))) for '\(artist) - \(track)'", log: Logger.network)
-                    return nil
-                }
-
-                // Log raw JSON only for accepted matches (reduces log spam).
-                if let jsonData = try? JSONSerialization.data(withJSONObject: json ?? [:], options: .prettyPrinted),
-                   let jsonString = String(data: jsonData, encoding: .utf8) {
-                    Logger.debug("MBID Mapper raw JSON for '\(artist) - \(track)':\n\(jsonString)", log: Logger.network)
-                }
-
-                let artistMbids = json?["artist_credit_mbids"] as? [String]
-                let releaseMbid = json?["release_mbid"] as? String
-                let releaseGroupMbid = json?["release_group_mbid"] as? String
-                let recordingMbid = json?["recording_mbid"] as? String
-
-                Logger.debug("MBID Mapper: Matched '\(artist) - \(track)' (confidence: \(String(format: "%.2f", confidence)))", log: Logger.network)
-                Logger.debug("  release_mbid: \(releaseMbid ?? "none"), release_group_mbid: \(releaseGroupMbid ?? "none")", log: Logger.network)
-
-                return MapperResult(
-                    artistMbid: artistMbids?.first,
-                    releaseMbid: releaseMbid,
-                    recordingMbid: recordingMbid,
-                    confidence: confidence
-                )
-            }
-        } catch {
-            Logger.error("MBID Mapper lookup failed: \(error)", log: Logger.network)
-            return nil
+        await rateLimiter.updateFromHeaders(httpResponse)
+        guard httpResponse.statusCode == 200 else {
+            throw Error.serverError("HTTP \(httpResponse.statusCode)")
         }
+
+        // Without a match the server answers 200 with an empty object.
+        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return json?["recording_mbid"] as? String
     }
 
     // MARK: - Profile Data
@@ -425,10 +383,7 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
 
         components.queryItems = queryItems
 
-        let (data, _) = try await URLSession.shared.data(from: components.url!)
-        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let payload = json?["payload"] as? [String: Any]
-        let listens = payload?["listens"] as? [[String: Any]] ?? []
+        let listens = try await fetchListens(from: components.url!)
 
         Logger.debug("ListenBrainz received \(listens.count) listens for page \(page)", log: Logger.api)
 
@@ -454,117 +409,7 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
             Logger.debug("ListenBrainz page \(page) returned 0 tracks - end of history reached", log: Logger.api)
         }
 
-        // First pass: extract data from ListenBrainz response
-        let tracks = listens.compactMap { listen -> (metadata: [String: Any], artist: String, name: String, album: String, msid: String?, timestamp: Int?, existingMbids: (String?, String?, String?))? in
-            guard let metadata = listen["track_metadata"] as? [String: Any],
-                  let artist = metadata["artist_name"] as? String,
-                  let name = metadata["track_name"] as? String else { return nil }
-
-            let album = metadata["release_name"] as? String ?? ""
-            let mbids = extractMbids(from: metadata)
-            let msid = listen["recording_msid"] as? String
-            let timestamp = listen["listened_at"] as? Int
-
-            return (metadata, artist, name, album, msid, timestamp, mbids)
-        }
-
-        // Second pass: enrich missing MBIDs using MBID Mapper 2.0
-        var enrichedCount = 0
-        var tracksNeedingLookup = 0
-        let result = await withTaskGroup(of: (Int, Track?, Bool).self) { group in
-            for (index, track) in tracks.enumerated() {
-                group.addTask {
-                    var (artistMbid, releaseMbid, recordingMbid) = track.existingMbids
-                    var wasEnriched = false
-
-                    let missingMbids = [
-                        artistMbid == nil ? "artist" : nil,
-                        releaseMbid == nil ? "release" : nil,
-                        recordingMbid == nil ? "recording" : nil
-                    ].compactMap { $0 }
-
-                    // Only lookup if we're missing MBIDs from ListenBrainz
-                    if recordingMbid == nil || releaseMbid == nil || artistMbid == nil {
-                        Logger.debug("MBID Mapper: '\(track.artist) - \(track.name)' missing: \(missingMbids.joined(separator: ", "))", log: Logger.network)
-                        if let mapperResult = try? await self.lookupMBIDFromMapper(
-                            artist: track.artist,
-                            track: track.name,
-                            album: track.album.isEmpty ? nil : track.album
-                        ) {
-                            let hadArtist = artistMbid != nil
-                            let hadRelease = releaseMbid != nil
-                            let hadRecording = recordingMbid != nil
-
-                            artistMbid = artistMbid ?? mapperResult.artistMbid
-                            releaseMbid = releaseMbid ?? mapperResult.releaseMbid
-                            recordingMbid = recordingMbid ?? mapperResult.recordingMbid
-
-                            wasEnriched = (!hadArtist && artistMbid != nil) ||
-                                        (!hadRelease && releaseMbid != nil) ||
-                                        (!hadRecording && recordingMbid != nil)
-                        }
-                    }
-
-                    let imageUrl = self.extractCoverArtUrl(from: track.metadata)
-                    // Playcount now computed from local listens
-                    let playcount = 1
-
-                    // Store MBIDs in serviceInfo for URL building later
-                    var serviceData = ServiceTrackData.listenbrainz(
-                        recordingMsid: track.msid ?? "",
-                        timestamp: track.timestamp ?? 0
-                    )
-                    // Add MBIDs to serviceData
-                    if let recordingMbid = recordingMbid {
-                        serviceData.id = recordingMbid
-                    }
-                    if let artistMbid = artistMbid {
-                        serviceData.artistMbid = artistMbid
-                    }
-                    if let releaseMbid = releaseMbid {
-                        serviceData.releaseMbid = releaseMbid
-                    }
-
-                    let unifiedTrack = Track(
-                        id: UUID(),
-                        artist: track.artist,
-                        album: track.album,
-                        name: track.name,
-                        timestamp: track.timestamp ?? 0,
-                        duration: 0,
-                        sourceService: .listenbrainz,
-                        loved: false,
-                        playcount: playcount,
-                        scrobbled: true,
-                        blacklisted: false,
-                        serviceInfo: [.listenbrainz: serviceData],
-                        artwork: nil,
-                        imageUrl: imageUrl
-                    )
-
-                    return (index, unifiedTrack, wasEnriched)
-                }
-            }
-
-            // Collect results and maintain original order
-            var results: [(Int, Track?, Bool)] = []
-            for await result in group {
-                results.append(result)
-            }
-            return results.sorted { $0.0 < $1.0 }
-        }
-
-        enrichedCount = result.filter { $0.2 }.count
-        tracksNeedingLookup = tracks.filter { track in
-            let (artistMbid, releaseMbid, recordingMbid) = track.existingMbids
-            return recordingMbid == nil || releaseMbid == nil || artistMbid == nil
-        }.count
-
-        if tracksNeedingLookup > 0 {
-            Logger.debug("ListenBrainz MBID Mapper: \(tracksNeedingLookup) tracks needed lookup, \(enrichedCount) enriched", log: Logger.api)
-        }
-
-        return result.compactMap { $0.1 }
+        return listens.compactMap(track(from:))
     }
 
     func getRecentTracksByTimeRange(minTs: Int?, maxTs: Int?, limit: Int) async throws -> [Track]? {
@@ -586,59 +431,11 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
         }
         components.queryItems = queryItems
 
-        let (data, _) = try await URLSession.shared.data(from: components.url!)
-        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let payload = json?["payload"] as? [String: Any]
-        let listens = payload?["listens"] as? [[String: Any]] ?? []
+        let listens = try await fetchListens(from: components.url!)
 
         Logger.debug("ListenBrainz received \(listens.count) listens for time range", log: Logger.api)
 
-        // Extract and build tracks (simplified version without cache)
-        let tracks = listens.compactMap { listen -> Track? in
-            guard let metadata = listen["track_metadata"] as? [String: Any],
-                  let artist = metadata["artist_name"] as? String,
-                  let name = metadata["track_name"] as? String else { return nil }
-
-            let album = metadata["release_name"] as? String ?? ""
-            let mbids = extractMbids(from: metadata)
-            let msid = listen["recording_msid"] as? String
-            let timestamp = listen["listened_at"] as? Int
-            let imageUrl = extractCoverArtUrl(from: metadata)
-
-            // Store MBIDs in serviceInfo for URL building later
-            var serviceData = ServiceTrackData.listenbrainz(
-                recordingMsid: msid ?? "",
-                timestamp: timestamp ?? 0
-            )
-            if let recordingMbid = mbids.recordingMbid {
-                serviceData.id = recordingMbid
-            }
-            if let artistMbid = mbids.artistMbid {
-                serviceData.artistMbid = artistMbid
-            }
-            if let releaseMbid = mbids.releaseMbid {
-                serviceData.releaseMbid = releaseMbid
-            }
-
-            return Track(
-                id: UUID(),
-                artist: artist,
-                album: album,
-                name: name,
-                timestamp: timestamp ?? 0,
-                duration: 0,
-                sourceService: .listenbrainz,
-                loved: false,
-                playcount: 1,
-                scrobbled: true,
-                blacklisted: false,
-                serviceInfo: [.listenbrainz: serviceData],
-                artwork: nil,
-                imageUrl: imageUrl
-            )
-        }
-
-        return tracks
+        return listens.compactMap(track(from:))
     }
 
     func getUserStats() async throws -> UserStats? {
@@ -843,7 +640,8 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
 
         guard httpResponse.statusCode == 200 else {
             let errorMsg = String(data: data, encoding: .utf8) ?? "Unknown error"
-            throw Error.serverError("HTTP \(httpResponse.statusCode): \(errorMsg)")
+            let message = "HTTP \(httpResponse.statusCode): \(errorMsg)"
+            throw httpResponse.statusCode >= 500 ? Error.unavailable(message) : Error.serverError(message)
         }
     }
 
@@ -856,6 +654,63 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
         case "all_time": return "all_time"
         default: return "all_time"
         }
+    }
+
+    /// Throws on an error reply, which would otherwise look like the end of the history.
+    private func fetchListens(from url: URL) async throws -> [[String: Any]] {
+        let (data, response) = try await URLSession.shared.data(from: url)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else {
+            throw status >= 500 ? Error.unavailable("HTTP \(status)") : Error.serverError("HTTP \(status)")
+        }
+
+        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let payload = json?["payload"] as? [String: Any]
+        return payload?["listens"] as? [[String: Any]] ?? []
+    }
+
+    private func track(from listen: [String: Any]) -> Track? {
+        guard let metadata = listen["track_metadata"] as? [String: Any],
+              let artist = metadata["artist_name"] as? String,
+              let name = metadata["track_name"] as? String else { return nil }
+
+        let album = metadata["release_name"] as? String ?? ""
+        let mbids = extractMbids(from: metadata)
+        let msid = listen["recording_msid"] as? String
+        let timestamp = listen["listened_at"] as? Int
+        let imageUrl = extractCoverArtUrl(from: metadata)
+
+        // Store MBIDs in serviceInfo for URL building later
+        var serviceData = ServiceTrackData.listenbrainz(
+            recordingMsid: msid ?? "",
+            timestamp: timestamp ?? 0
+        )
+        if let recordingMbid = mbids.recordingMbid {
+            serviceData.id = recordingMbid
+        }
+        if let artistMbid = mbids.artistMbid {
+            serviceData.artistMbid = artistMbid
+        }
+        if let releaseMbid = mbids.releaseMbid {
+            serviceData.releaseMbid = releaseMbid
+        }
+
+        return Track(
+            id: UUID(),
+            artist: artist,
+            album: album,
+            name: name,
+            timestamp: timestamp ?? 0,
+            duration: 0,
+            sourceService: .listenbrainz,
+            loved: false,
+            playcount: 1,
+            scrobbled: true,
+            blacklisted: false,
+            serviceInfo: [.listenbrainz: serviceData],
+            artwork: nil,
+            imageUrl: imageUrl
+        )
     }
 
     private func extractCoverArtUrl(from metadata: [String: Any]) -> String? {

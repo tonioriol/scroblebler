@@ -72,10 +72,6 @@ struct ServiceTrackData: Codable, Equatable {
     static func listenbrainz(recordingMsid: String, timestamp: Int) -> ServiceTrackData {
         ServiceTrackData(timestamp: timestamp, recordingMsid: recordingMsid)
     }
-
-    static func listenbrainzWithMbids(recordingMbid: String, artistMbid: String?, releaseMbid: String?, timestamp: Int) -> ServiceTrackData {
-        ServiceTrackData(timestamp: timestamp, id: recordingMbid, artistMbid: artistMbid, releaseMbid: releaseMbid)
-    }
 }
 
 // MARK: - Listen Extensions for GRDB

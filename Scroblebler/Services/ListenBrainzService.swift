@@ -41,35 +41,4 @@ class ListenBrainzService: Service {
 
         return (artistURL: artistURL, albumURL: albumURL, trackURL: trackURL)
     }
-
-    func enrichTrack(_ track: Track) async -> Track {
-        // If track already has all MBIDs, no need to enrich
-        let existing = track.serviceInfo[.listenbrainz]
-        if existing?.id != nil && existing?.artistMbid != nil && existing?.releaseMbid != nil {
-            return track
-        }
-
-        // Lookup MBIDs via MBID Mapper API
-        guard let lbClient = client as? ListenBrainzClient,
-              let mbids = try? await lbClient.lookupMBIDsForTrack(
-                artist: track.artist,
-                track: track.name,
-                album: track.album.isEmpty ? nil : track.album
-              ),
-              let recordingMbid = mbids.recordingMbid else {
-            return track
-        }
-
-        // Update track with all MBIDs (recording, artist, release)
-        var enrichedTrack = track
-        enrichedTrack.serviceInfo[.listenbrainz] = ServiceTrackData.listenbrainzWithMbids(
-            recordingMbid: recordingMbid,
-            artistMbid: mbids.artistMbid,
-            releaseMbid: mbids.releaseMbid,
-            timestamp: track.timestamp
-        )
-
-        Logger.debug("ListenBrainz enriched '\(track.name)' with MBIDs - recording: \(recordingMbid), artist: \(mbids.artistMbid ?? "none"), release: \(mbids.releaseMbid ?? "none")", log: Logger.ui)
-        return enrichedTrack
-    }
 }

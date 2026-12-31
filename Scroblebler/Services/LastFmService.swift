@@ -19,9 +19,4 @@ class LastFmService: Service {
             trackURL: URL(string: "https://www.last.fm/music/\(encodedArtist)/_/\(encodedTrack)")!
         )
     }
-    
-    func enrichTrack(_ track: Track) async -> Track {
-        // Last.fm doesn't need enrichment - URLs are built from artist/track/album names
-        return track
-    }
 }

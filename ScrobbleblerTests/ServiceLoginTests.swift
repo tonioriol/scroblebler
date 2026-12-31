@@ -12,7 +12,7 @@ final class StubScrobbleAPI: URLProtocol {
     static var detailedCalls: [String] = []
 
     override class func canInit(with request: URLRequest) -> Bool {
-        ["ws.audioscrobbler.com", "libre.fm", "mapper.listenbrainz.org"].contains(request.url?.host)
+        ["ws.audioscrobbler.com", "libre.fm"].contains(request.url?.host)
     }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -24,9 +24,7 @@ final class StubScrobbleAPI: URLProtocol {
         Self.detailedCalls.append("\(host) \(method) \(Self.formValue("page", in: request) ?? "-")")
         // The last response for a method repeats once the earlier ones are used up.
         let key = Self.responses["\(host) \(method)"] == nil ? method : "\(host) \(method)"
-        // The mapper decides whether an imported track is music; here everything is.
-        let fallback = host == "mapper.listenbrainz.org" ? (200, #"{"confidence": 1.0}"#) : (404, "{}")
-        var queue = Self.responses[key] ?? [fallback]
+        var queue = Self.responses[key] ?? [(404, "{}")]
         let response = queue.count > 1 ? queue.removeFirst() : queue[0]
         if Self.responses[key] != nil { Self.responses[key] = queue }
 
