@@ -99,27 +99,7 @@ class MusicLibraryBackfill {
             let tracks = Self.plays(in: library, since: since, handled: handled)
             Logger.info("🎵 Found \(tracks.count) new plays since \(since) among \(library.count) tracks from Music library", log: Logger.sync)
 
-            var scrobbled = 0
-            for track in tracks {
-                let finishedAt = Int(track.lastPlayedDate.timeIntervalSince1970)
-                let range = Self.startRange(finishedAt: finishedAt, duration: Int(track.duration))
-
-                if try await listenStore.findStarted(artist: track.artist, track: track.title, in: range) == nil,
-                   !UndonePlays.contains(artist: track.artist, track: track.title, in: range) {
-                    let listen = Listen.fromMediaPlayer(
-                        artist: track.artist,
-                        album: track.album,
-                        track: track.title,
-                        duration: track.duration,
-                        listenedAt: finishedAt - Int(track.duration),
-                        sourceBundle: "com.apple.Music"
-                    )
-                    // Not stored: leave it unhandled so the next cycle tries again.
-                    guard await SyncEngine.shared.scrobble(listen) else { continue }
-                    scrobbled += 1
-                }
-                handled.insert(finishedAt)
-            }
+            let scrobbled = try await scrobble(tracks, handled: &handled)
 
             let oldest = Int(since.timeIntervalSince1970)
             UserDefaults.standard.set(handled.filter { $0 >= oldest }.sorted(), forKey: Self.handledKey)
@@ -130,6 +110,38 @@ class MusicLibraryBackfill {
         } catch {
             Logger.error("Music library backfill failed: \(error)", log: Logger.sync)
         }
+    }
+
+    /// Scrobbles the plays the live recording missed. Returns how many.
+    @MainActor
+    func scrobble(_ tracks: [MusicTrack], handled: inout Set<Int>) async throws -> Int {
+        var scrobbled = 0
+        for track in tracks {
+            let finishedAt = Int(track.lastPlayedDate.timeIntervalSince1970)
+            let range = Self.startRange(finishedAt: finishedAt, duration: Int(track.duration))
+
+            // The live recording scrobbles a play when the next song starts. Until then leave the
+            // play unhandled: a later cycle takes it if that never happens.
+            if let current = listenStore.currentListen, range.contains(current.listenedAt),
+               current.canonicalKey == ListenIdentity.key(artist: track.artist, track: track.title) { continue }
+
+            if try await listenStore.findStarted(artist: track.artist, track: track.title, in: range) == nil,
+               !UndonePlays.contains(artist: track.artist, track: track.title, in: range) {
+                let listen = Listen.fromMediaPlayer(
+                    artist: track.artist,
+                    album: track.album,
+                    track: track.title,
+                    duration: track.duration,
+                    listenedAt: finishedAt - Int(track.duration),
+                    sourceBundle: "com.apple.Music"
+                )
+                // Not stored: leave it unhandled so the next cycle tries again.
+                guard await SyncEngine.shared.scrobble(listen) else { continue }
+                scrobbled += 1
+            }
+            handled.insert(finishedAt)
+        }
+        return scrobbled
     }
 
     // MARK: - MusicKit

@@ -76,4 +76,45 @@ final class MusicLibraryBackfillTests: XCTestCase {
 
         XCTAssertFalse(range.contains(1_797_104_252 - 2 * 796))
     }
+
+    /// The library knows a play as soon as the song ends, the live recording scrobbles it when the
+    /// next song starts. On 2026-12-31 a pause between the two scrobbled the play twice.
+    @MainActor
+    func testSongStillShownAsPlayingIsLeftToTheLiveRecording() async throws {
+        let song = track(title: "Vienna \(UUID())", playedDaysAfterStart: 1)
+        let finishedAt = Int(song.lastPlayedDate.timeIntervalSince1970)
+        let live = Listen.fromMediaPlayer(
+            artist: song.artist, album: song.album, track: song.title, duration: song.duration,
+            listenedAt: finishedAt - 280, sourceBundle: "com.apple.Music"
+        )
+        let store = ListenStore.shared
+        let anyTime = 0...Int.max
+        var handled: Set<Int> = []
+
+        store.setCurrentListen(live)
+        _ = try await MusicLibraryBackfill.shared.scrobble([song], handled: &handled)
+        store.clearCurrentListen()
+        let whilePlaying = try await store.findStarted(artist: song.artist, track: song.title, in: anyTime)
+        XCTAssertNil(whilePlaying)
+
+        // The live recording never came, so the next cycle scrobbles the play.
+        _ = try await MusicLibraryBackfill.shared.scrobble([song], handled: &handled)
+        let afterwards = try await store.findStarted(artist: song.artist, track: song.title, in: anyTime)
+        XCTAssertNotNil(afterwards)
+        XCTAssertEqual(handled, [finishedAt])
+    }
+
+    /// Plays from other devices reach the Mac through the Music library too.
+    @MainActor
+    func testNothingIsScrobbledWhileMusicIsSwitchedOff() async throws {
+        Defaults.shared.toggleMusicApp("com.apple.Music", enabled: false)
+        defer { Defaults.shared.toggleMusicApp("com.apple.Music", enabled: true) }
+        let song = track(title: "Vienna \(UUID())", playedDaysAfterStart: 1)
+        var handled: Set<Int> = []
+
+        _ = try await MusicLibraryBackfill.shared.scrobble([song], handled: &handled)
+
+        let stored = try await ListenStore.shared.findStarted(artist: song.artist, track: song.title, in: 0...Int.max)
+        XCTAssertNil(stored)
+    }
 }
