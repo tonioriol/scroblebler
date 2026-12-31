@@ -53,6 +53,8 @@ app: build
 	plutil -replace LSMinimumSystemVersion -string $(MACOS_MIN) $(CONTENTS_DIR)/Info.plist
 	# App icon
 	cp Resources/AppIcon.icns $(RESOURCES_DIR)/AppIcon.icns
+	# The MIT licence asks for its text in every copy
+	cp LICENSE $(RESOURCES_DIR)/LICENSE
 	# Compile asset catalog (produces Assets.car with all image assets)
 	xcrun actool Scroblebler/Assets.xcassets \
 		--compile $(RESOURCES_DIR) \
