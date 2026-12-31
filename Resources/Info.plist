@@ -28,6 +28,8 @@
 	<string>11.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Scroblebler asks Apple Music or Spotify to play the songs you pick from your history.</string>
 	<key>NSAppleMusicUsageDescription</key>
 	<string>Scroblebler reads your music library to backfill plays from other devices (iPhone, HomePod, CarPlay).</string>
 	<key>NSPrincipalClass</key>
