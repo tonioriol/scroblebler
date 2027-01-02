@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import WebKit
 
 // MARK: - Pasteable Text Fields
 
@@ -29,6 +30,22 @@ class PasteableSecureTextField: NSSecureTextField {
                     NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: self)
                 }
                 return true
+            }
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
+/// The app has no Edit menu, which is what normally gives a web page these shortcuts.
+class PasteableWebView: WKWebView {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.type == .keyDown && event.modifierFlags.contains(.command) {
+            switch event.charactersIgnoringModifiers {
+            case "v": return NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: self)
+            case "c": return NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: self)
+            case "x": return NSApp.sendAction(#selector(NSText.cut(_:)), to: nil, from: self)
+            case "a": return NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: self)
+            default: break
             }
         }
         return super.performKeyEquivalent(with: event)

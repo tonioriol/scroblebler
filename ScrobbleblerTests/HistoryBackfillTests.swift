@@ -205,7 +205,51 @@ final class HistoryBackfillTests: XCTestCase {
         XCTAssertEqual(tracks.count, 0)
     }
 
+    func testLastFmHistoryIsLoadedOnceListenBrainzHasCopiedIt() async throws {
+        defaults.isWaitingForLastFmCopy = true
+        defaults.serviceCredentials = [listenbrainz]
+        StubScrobbleAPI.responses = ["latest-import": [copyStatus("Synced", 1)], "listens": [listens(1, from: 1_600_000_000)]]
+        showMainView()
+        try await wait(for: "the import to end") { self.defaults.historyBackfillComplete }
+
+        XCTAssert(StubScrobbleAPI.calls.first == "latest-import", "\(StubScrobbleAPI.calls)")
+        XCTAssertFalse(defaults.isWaitingForLastFmCopy)
+    }
+
+    func testWaitsForListenBrainzToCopyEverything() async throws {
+        StubScrobbleAPI.responses = ["latest-import": [
+            (200, #"{"error":null,"latest_import":0,"musicbrainz_id":"alice","status":null}"#),
+            browserCheck, copyStatus("Importing", 200), copyStatus("Synced", 350)
+        ]]
+        var counts: [Int] = []
+
+        try await ListenBrainzClient().waitForLastFmCopy(username: "alice", pollInterval: 1_000_000) { counts.append($0) }
+
+        XCTAssertEqual(counts, [0, 200])
+        XCTAssertEqual(StubScrobbleAPI.calls.count, 4)
+    }
+
+    func testTellsWhyListenBrainzGaveUpCopying() async throws {
+        let hidden = "Please disable privacy mode in the settings of your Last.fm account to allow importing listens."
+        StubScrobbleAPI.responses = ["latest-import": [
+            (200, #"{"error":{"retry":true,"message":"Encountered a rate limit."},"latest_import":0,"status":{"state":"Error","count":0}}"#),
+            (200, #"{"error":{"retry":false,"message":"\#(hidden)"},"latest_import":0,"status":{"state":"Error","count":0}}"#),
+            copyStatus("Synced", 1)
+        ]]
+        do {
+            try await ListenBrainzClient().waitForLastFmCopy(username: "alice", pollInterval: 1_000_000) { _ in }
+            XCTFail("It must stop")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, hidden)
+        }
+    }
+
     // MARK: - Helpers
+
+    /// What ListenBrainz says about its copy of a Last.fm history (shape recorded 2027-01-02).
+    private func copyStatus(_ state: String, _ count: Int) -> (status: Int, body: String) {
+        (200, #"{"error":null,"latest_import":1798844729,"musicbrainz_id":"alice","status":{"count":\#(count),"state":"\#(state)"}}"#)
+    }
 
     /// A ListenBrainz history page: `count` songs without artwork, newest first, one second apart.
     private func listens(_ count: Int, from timestamp: Int) -> (status: Int, body: String) {
@@ -220,6 +264,7 @@ final class HistoryBackfillTests: XCTestCase {
         defaults.historyBackfillLastAttemptAt = nil
         defaults.historyBackfillLastSuccessAt = nil
         defaults.historyBackfillLastError = nil
+        defaults.isWaitingForLastFmCopy = false
     }
 
     private func insert(_ track: String, at timestamp: Int, loved: Bool = false) async throws {

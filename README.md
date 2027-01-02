@@ -97,7 +97,7 @@ on their repository](https://github.com/lastfm/lastfm-desktop/blob/9ae84cf4ab204
 ## Last.fm limits
 
 - Since December 2026 Last.fm only lets apps like this one send scrobbles and the song playing now. Your Last.fm history, profile, play counts and loved tracks can't be loaded, and loving a track doesn't reach Last.fm. ListenBrainz and Libre.fm aren't affected, and the plays Scroblebler has kept on your Mac stay.
-- You can still get your old Last.fm plays, free, through ListenBrainz: connect Last.fm in [ListenBrainz's music services](https://listenbrainz.org/settings/music-services/), wait until your plays show up there (the copy can wait in a queue), connect ListenBrainz in Scroblebler and press "Load History" under "Get your Last.fm history" in the settings. Loved songs don't stay in sync: ListenBrainz copies them only when you press "Import loved tracks" there.
+- You can still get your old Last.fm plays, free, through [ListenBrainz](https://listenbrainz.org), which can copy them: press "Get My History…" under "Get your Last.fm history" in the settings and create a ListenBrainz account there. Scroblebler does the rest. The copy can wait in a queue, and a long history takes hours to load. Loved songs aren't copied.
 - Deleting a scrobble from Last.fm goes through their website with your password. When the website asks for a robot check, Scroblebler can't delete there and tells you so. Your plays are still sent.
 
 ## Known Issues

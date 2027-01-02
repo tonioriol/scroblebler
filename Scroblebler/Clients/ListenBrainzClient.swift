@@ -29,6 +29,11 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
         }
     }
 
+    /// ListenBrainz gave up copying the Last.fm history; the description is its own explanation.
+    struct LastFmCopyRefused: LocalizedError {
+        let errorDescription: String?
+    }
+
     // Cache for recording playcounts
     private struct PaginationState {
         var paginationState: [String: Int] = [:] // username -> last timestamp for pagination
@@ -664,6 +669,30 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
         case "12month": return "year"
         case "all_time": return "all_time"
         default: return "all_time"
+        }
+    }
+
+    /// Waits until ListenBrainz has copied the whole Last.fm history of `username`.
+    /// Throws when it gives up, for example because that history is hidden in Last.fm.
+    func waitForLastFmCopy(username: String, pollInterval: UInt64 = 30_000_000_000, onProgress: (Int) -> Void) async throws {
+        var components = URLComponents(url: baseURL.appendingPathComponent("latest-import"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "user_name", value: username),
+            URLQueryItem(name: "service", value: "lastfm")
+        ]
+
+        while true {
+            // A failed request is asked again: the copy goes on without us
+            if let (data, _) = try? await URLSession.shared.loggedData(from: components.url!),
+               let answer = try? parseJSON(data) {
+                if let error = answer["error"] as? [String: Any], error["retry"] as? Bool == false {
+                    throw LastFmCopyRefused(errorDescription: error["message"] as? String ?? "ListenBrainz couldn't copy it.")
+                }
+                let status = answer["status"] as? [String: Any]
+                if status?["state"] as? String == "Synced" { return }
+                onProgress(status?["count"] as? Int ?? 0)
+            }
+            try await Task.sleep(nanoseconds: pollInterval)
         }
     }
 

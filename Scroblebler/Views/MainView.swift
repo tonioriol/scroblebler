@@ -30,6 +30,7 @@ struct MainView: View {
     // History backfill state (remote → local)
     @State private var backfillTask: Task<Void, Never>?
     @State private var isBackfillingHistory = false
+    @State private var lastFmCopyCount = 0
 
     private let uiPageSize = 50
     private let backfillPageSize = 50
@@ -215,6 +216,9 @@ struct MainView: View {
         .onChange(of: defaults.enabledServices) { _ in
             backfillTask = nil
             startHistoryBackfillIfNeeded()
+        }
+        .onChange(of: defaults.isWaitingForLastFmCopy) { isWaiting in
+            if isWaiting { loadHistoryAgain() }
         }
         .onChange(of: serviceManager.lastBackfilledTrack) { event in
             guard let event = event else { return }
@@ -431,10 +435,10 @@ struct MainView: View {
                 MusicAppsView()
                 if defaults.credentials(for: .lastfm) != nil {
                     LastFmHistoryView(
-                        canLoad: defaults.enabledServices.contains { $0.service == .listenbrainz },
+                        copiedCount: defaults.isWaitingForLastFmCopy ? lastFmCopyCount : nil,
                         isLoading: isBackfillingHistory,
-                        hasFailed: defaults.historyBackfillLastError != nil,
-                        onLoad: loadHistoryAgain
+                        error: defaults.historyBackfillLastError,
+                        onStart: LastFmCopySetup.show
                     )
                 }
 
@@ -535,6 +539,7 @@ struct MainView: View {
         let services = defaults.enabledServices
         backfillTask = Task {
             do {
+                try await waitForLastFmCopy()
                 let isComplete = try await backfillAllHistory(services: services, limitPerPage: backfillPageSize)
                 if services == defaults.enabledServices {
                     defaults.historyBackfillComplete = isComplete
@@ -543,16 +548,27 @@ struct MainView: View {
                 defaults.historyBackfillLastError = nil
             } catch {
                 Logger.error("History backfill failed: \(error)", log: Logger.sync)
-                defaults.historyBackfillLastError = String(describing: error)
+                defaults.historyBackfillLastError = (error as? ListenBrainzClient.LastFmCopyRefused)?.errorDescription
+                    ?? "It stopped early and will try again later."
             }
 
             isBackfillingHistory = false
-            if services != defaults.enabledServices {
-                // The user logged in or out meanwhile: run again for the current services.
+            if services != defaults.enabledServices || defaults.isWaitingForLastFmCopy {
+                // The user logged in or out, or asked for the Last.fm history meanwhile: run again.
                 backfillTask = nil
                 startHistoryBackfillIfNeeded()
             }
         }
+    }
+
+    @MainActor
+    private func waitForLastFmCopy() async throws {
+        guard defaults.isWaitingForLastFmCopy else { return }
+        defer { defaults.isWaitingForLastFmCopy = false }
+
+        guard let username = defaults.credentials(for: .listenbrainz)?.username,
+              let client = serviceManager.client(for: .listenbrainz) as? ListenBrainzClient else { return }
+        try await client.waitForLastFmCopy(username: username) { lastFmCopyCount = $0 }
     }
 
     /// Import+merge history from `services`, page-by-page, until we hit the beginning.

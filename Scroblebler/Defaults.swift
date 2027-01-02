@@ -10,6 +10,7 @@ class Defaults: ObservableObject {
         static let historyBackfillLastAttemptAt = "historyBackfillLastAttemptAt"
         static let historyBackfillLastSuccessAt = "historyBackfillLastSuccessAt"
         static let historyBackfillLastError = "historyBackfillLastError"
+        static let isWaitingForLastFmCopy = "isWaitingForLastFmCopy"
         static let historyBackfillComplete = "historyBackfillComplete"
     }
 
@@ -266,6 +267,15 @@ class Defaults: ObservableObject {
             } else {
                 defaults.removeObject(forKey: Keys.historyBackfillLastError)
             }
+        }
+    }
+
+    /// Whether ListenBrainz is still copying the Last.fm history, which is loaded here once it ends.
+    var isWaitingForLastFmCopy: Bool {
+        get { defaults.bool(forKey: Keys.isWaitingForLastFmCopy) }
+        set {
+            objectWillChange.send()
+            defaults.set(newValue, forKey: Keys.isWaitingForLastFmCopy)
         }
     }
 

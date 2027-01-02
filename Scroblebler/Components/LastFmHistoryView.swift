@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// Collapsible steps to bring the Last.fm history here through ListenBrainz, as Last.fm no longer shares it.
+/// Collapsible section to bring the Last.fm history here through ListenBrainz, as Last.fm no longer shares it.
 struct LastFmHistoryView: View {
-    let canLoad: Bool
+    /// Plays ListenBrainz has copied so far, nil when it isn't copying
+    let copiedCount: Int?
     let isLoading: Bool
-    let hasFailed: Bool
-    let onLoad: () -> Void
+    let error: String?
+    let onStart: () -> Void
     @State private var isExpanded = false
 
     var body: some View {
@@ -27,40 +28,30 @@ struct LastFmHistoryView: View {
 
             if isExpanded {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Last.fm no longer shares it, but ListenBrainz can copy it for free.")
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("1. Connect Last.fm in ListenBrainz. It needs a confirmed email there, and “Hide recent listening information” off in Last.fm.")
-                        HStack(spacing: 12) {
-                            Link("Open ListenBrainz", destination: URL(string: "https://listenbrainz.org/settings/music-services/")!)
-                            Link("Last.fm privacy", destination: URL(string: "https://www.last.fm/settings/privacy")!)
-                        }
-                        .foregroundColor(Color(NSColor.linkColor))
-                    }
-
-                    Text("2. Wait until your plays show up there, it can take a while.")
-
-                    HStack(spacing: 8) {
-                        Text("3.")
-                        Button("Load History", action: onLoad)
-                            .disabled(!canLoad || isLoading)
-                        if !canLoad {
-                            Text("Turn on ListenBrainz above first.")
-                        } else if isLoading {
-                            ProgressView().controlSize(.small)
-                            Text("A long history can take hours.")
-                        } else if hasFailed {
-                            Text("It stopped early. Try again later.")
+                    if let copiedCount = copiedCount {
+                        progress("ListenBrainz is copying it, \(copiedCount) plays so far. It will load here by itself.")
+                    } else if isLoading {
+                        progress("Loading your history. A long one can take hours.")
+                    } else {
+                        Text("Last.fm no longer shares it, but ListenBrainz can copy it. You only need a free account there.")
+                        Button("Get My History…", action: onStart)
+                        if let error = error {
+                            Text(error)
                         }
                     }
-
-                    Text("Loved songs don’t stay in sync.")
                 }
                 .font(.system(size: 11))
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 16)
             }
+        }
+    }
+
+    private func progress(_ text: String) -> some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text(text)
         }
     }
 }
