@@ -547,11 +547,15 @@ class ScrobbleManager: ObservableObject {
     /// Fetch one history page from each service, one after the other.
     /// A service that refuses with error 33 (Last.fm, for API keys without Pro) is removed from
     /// `services`, so the others still load and the next pages don't ask it again.
-    func fetchRecentTracks(services: inout [ServiceCredentials], limit: Int, page: Int) async throws -> [(service: ScrobbleService, tracks: [Track])] {
+    /// A service that is down is asked up to `maxRetries` times, waiting longer each time.
+    func fetchRecentTracks(services: inout [ServiceCredentials], limit: Int, page: Int, maxRetries: Int = 1) async throws -> [(service: ScrobbleService, tracks: [Track])] {
         var pages: [(service: ScrobbleService, tracks: [Track])] = []
         for service in services.map(\.service) {
             do {
-                pages.append((service, try await fetchRecentTracks(service: service, limit: limit, page: page)))
+                let tracks = try await NetworkClient.executeWithRetry(maxRetries: maxRetries, shouldRetry: NetworkClient.isOutage) {
+                    try await fetchRecentTracks(service: service, limit: limit, page: page)
+                }
+                pages.append((service, tracks))
             } catch LastFmClient.Error.apiError(33, let message) {
                 Logger.error("\(service.displayName) refused to share the history: \(message)", log: Logger.sync)
                 services.removeAll { $0.service == service }

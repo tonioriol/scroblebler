@@ -1,7 +1,7 @@
 import XCTest
 @testable import Scroblebler
 
-/// Answers Last.fm and Libre.fm API calls with canned responses, keyed by the API method,
+/// Answers Last.fm, Libre.fm and ListenBrainz API calls with canned responses, keyed by the API method,
 /// or by "host method" to answer only one of the two.
 /// Pending and error responses are the ones both servers really send (checked with curl on 2026-12-18):
 /// Last.fm answers a token not yet approved with HTTP 403, Libre.fm with HTTP 200, both with error 14.
@@ -12,16 +12,17 @@ final class StubScrobbleAPI: URLProtocol {
     static var detailedCalls: [String] = []
 
     override class func canInit(with request: URLRequest) -> Bool {
-        ["ws.audioscrobbler.com", "libre.fm"].contains(request.url?.host)
+        ["ws.audioscrobbler.com", "libre.fm", "api.listenbrainz.org"].contains(request.url?.host)
     }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        let method = Self.formValue("method", in: request) ?? ""
+        // ListenBrainz has no method parameter: the last part of the path stands for it.
+        let method = Self.formValue("method", in: request) ?? request.url!.lastPathComponent
         let host = request.url!.host!
         Self.calls.append(method)
-        Self.detailedCalls.append("\(host) \(method) \(Self.formValue("page", in: request) ?? "-")")
+        Self.detailedCalls.append("\(host) \(method) \(Self.formValue("page", in: request) ?? request.url!.query ?? "-")")
         // The last response for a method repeats once the earlier ones are used up.
         let key = Self.responses["\(host) \(method)"] == nil ? method : "\(host) \(method)"
         var queue = Self.responses[key] ?? [(404, "{}")]

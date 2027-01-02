@@ -13,6 +13,10 @@ final class HistoryBackfillTests: XCTestCase {
     private let lastfm = ServiceCredentials(service: .lastfm, token: "key", username: "alice", profileUrl: nil, isSubscriber: false, isEnabled: true)
     private let librefm = ServiceCredentials(service: .librefm, token: "key", username: "alice", profileUrl: nil, isSubscriber: false, isEnabled: true)
 
+    private let listenbrainz = ServiceCredentials(service: .listenbrainz, token: "key", username: "alice", profileUrl: nil, isSubscriber: false, isEnabled: true)
+    /// Start of the page ListenBrainz sent with HTTP 200 on 2026-12-31.
+    private let browserCheck = (status: 200, body: "<!DOCTYPE html><html><head><title>Verifying your browser</title>")
+
     private let defaults = Defaults.shared
     private let store = ListenStore.shared
     private var savedCredentials: [ServiceCredentials] = []
@@ -25,7 +29,7 @@ final class HistoryBackfillTests: XCTestCase {
         defaults.serviceCredentials = []
         defaults.mainServicePreference = nil
         resetBackfillState()
-        for service in [ScrobbleService.lastfm, .librefm] {
+        for service in [ScrobbleService.lastfm, .librefm, .listenbrainz] {
             ScrobbleManager.shared.client(for: service)?.setCredentials(username: "alice", sessionKey: "key")
         }
         StubScrobbleAPI.responses = [:]
@@ -120,6 +124,32 @@ final class HistoryBackfillTests: XCTestCase {
         XCTAssert(StubScrobbleAPI.detailedCalls.contains("libre.fm user.getRecentTracks 2"), "\(StubScrobbleAPI.detailedCalls)")
     }
 
+    func testImportGoesOnAfterListenBrainzAsksToVerifyTheBrowser() async throws {
+        defaults.serviceCredentials = [listenbrainz]
+        StubScrobbleAPI.responses = ["listens": [listens(50, from: 1_700_000_000), browserCheck, listens(1, from: 1_600_000_000)]]
+
+        showMainView()
+        try await wait(for: "the import to end") { self.defaults.historyBackfillComplete }
+
+        let oldest = try await store.findByTimestamp(artist: "Cher", track: "Song 1600000000", timestamp: 1_600_000_000)
+        XCTAssertNotNil(oldest, "The page after the failed request must be imported")
+    }
+
+    func testScrobblingDuringAnImportDoesNotSendItBackToTheStart() async throws {
+        defaults.serviceCredentials = [listenbrainz]
+        StubScrobbleAPI.responses = ["listens": [listens(50, from: 1_700_000_000)]]
+        showMainView()
+        try await wait(for: "page 2") { StubScrobbleAPI.detailedCalls.contains { $0.contains("max_ts") } }
+
+        StubScrobbleAPI.detailedCalls = []
+        ScrobbleManager.shared.scrobbleCompletedTrigger += 1
+        try await wait(for: "two more pages") { StubScrobbleAPI.detailedCalls.filter { $0.contains("max_ts") }.count >= 2 }
+        XCTAssertFalse(StubScrobbleAPI.detailedCalls.contains { $0.contains(" listens ") && !$0.contains("max_ts") }, "\(StubScrobbleAPI.detailedCalls)")
+
+        StubScrobbleAPI.responses = ["listens": [listens(1, from: 1_600_000_000)]]
+        try await wait(for: "the import to end") { self.defaults.historyBackfillComplete }
+    }
+
     func testUpgradeResetsTheCompletionStateOnce() {
         UserDefaults.standard.removeObject(forKey: "historyBackfillReset")
         defaults.historyBackfillComplete = true
@@ -176,6 +206,14 @@ final class HistoryBackfillTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    /// A ListenBrainz history page: `count` songs without artwork, newest first, one second apart.
+    private func listens(_ count: Int, from timestamp: Int) -> (status: Int, body: String) {
+        let listens = (0..<count).map { index in
+            #"{"listened_at":\#(timestamp - index),"recording_msid":"msid-\#(timestamp - index)","track_metadata":{"artist_name":"Cher","track_name":"Song \#(timestamp - index)","release_name":"Believe"}}"#
+        }
+        return (200, #"{"payload":{"listens":["# + listens.joined(separator: ",") + "]}}")
+    }
 
     private func resetBackfillState() {
         defaults.historyBackfillComplete = false

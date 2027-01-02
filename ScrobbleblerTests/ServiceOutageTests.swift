@@ -17,6 +17,12 @@ final class ServiceOutageTests: XCTestCase {
         XCTAssertTrue(retries)
     }
 
+    /// Start of the page ListenBrainz sent with HTTP 200 on 2026-12-31, without taking the play.
+    func testListenBrainzBrowserCheckKeepsRetrying() async throws {
+        let retries = try await isStillRetried(ListenBrainzClient(), .listenbrainz, status: 200, body: "<!DOCTYPE html><html><head><meta charset=\"utf-8\">\n<title>Verifying your browser</title>")
+        XCTAssertTrue(retries)
+    }
+
     func testListenBrainzRefusalGivesUp() async throws {
         let retries = try await isStillRetried(ListenBrainzClient(), .listenbrainz, status: 400, body: #"{"code":400,"error":"Invalid JSON document submitted."}"#)
         XCTAssertFalse(retries)

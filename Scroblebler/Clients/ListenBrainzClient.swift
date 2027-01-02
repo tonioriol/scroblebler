@@ -644,6 +644,16 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
             let message = "HTTP \(httpResponse.statusCode): \(errorMsg)"
             throw httpResponse.statusCode >= 500 ? Error.unavailable(message) : Error.serverError(message)
         }
+
+        _ = try parseJSON(data)
+    }
+
+    /// ListenBrainz sometimes answers 200 with a "Verifying your browser" page, not taking the request.
+    private func parseJSON(_ data: Data) throws -> [String: Any]? {
+        guard let json = try? JSONSerialization.jsonObject(with: data) else {
+            throw Error.unavailable("The answer isn't JSON")
+        }
+        return json as? [String: Any]
     }
 
     private func convertPeriodToRange(_ period: String) -> String {
@@ -665,8 +675,7 @@ class ListenBrainzClient: ObservableObject, ScrobbleClient {
             throw status >= 500 ? Error.unavailable("HTTP \(status)") : Error.serverError("HTTP \(status)")
         }
 
-        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let payload = json?["payload"] as? [String: Any]
+        let payload = try parseJSON(data)?["payload"] as? [String: Any]
         return payload?["listens"] as? [[String: Any]] ?? []
     }
 
