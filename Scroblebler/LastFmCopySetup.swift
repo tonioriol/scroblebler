@@ -73,12 +73,10 @@ final class LastFmCopySetup: NSObject, ObservableObject {
     private func connect() async {
         while !Task.isCancelled {
             do {
-                let answer = try await webView.callAsyncJavaScript(
-                    Self.connectScript, arguments: ["username": lastFmUsername], in: nil, contentWorld: .defaultClient
-                ) as? [String: Any]
-                guard let token = answer?["token"] as? String else { return }
+                let answer = try await runConnectScript()
+                guard let token = answer["token"] else { return }
 
-                guard let error = answer?["error"] as? String else {
+                guard let error = answer["error"] else {
                     try await finish(token: token)
                     return
                 }
@@ -89,6 +87,17 @@ final class LastFmCopySetup: NSObject, ObservableObject {
                 message = "Something went wrong. Trying again…"
             }
             try? await Task.sleep(nanoseconds: 10_000_000_000)
+        }
+    }
+
+    /// The async version of `callAsyncJavaScript` needs macOS 12.
+    private func runConnectScript() async throws -> [String: String] {
+        try await withCheckedThrowingContinuation { continuation in
+            webView.callAsyncJavaScript(
+                Self.connectScript, arguments: ["username": lastFmUsername], in: nil, in: .defaultClient
+            ) { result in
+                continuation.resume(with: result.map { $0 as? [String: String] ?? [:] })
+            }
         }
     }
 
