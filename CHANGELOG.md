@@ -3,6 +3,18 @@ All notable changes to this project will be documented in this file.
 See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v1.9.0](https://github.com/tonioriol/scroblebler/compare/27c115c39ffdb65a7f00200e5aa321a9ef51d16c..v1.9.0) - 2027-01-02
+#### Features
+- (**history**) get the Last.fm history by just creating a ListenBrainz account - ([50bab4a](https://github.com/tonioriol/scroblebler/commit/50bab4a3cda3173aad87b9fc88e3c8f5a98713ef)) - Toni Oriol
+- (**history**) guide to get Last.fm history through ListenBrainz - ([620e533](https://github.com/tonioriol/scroblebler/commit/620e53313d4bf0a7753c6bd9a85c5b898bba6d02)) - Toni Oriol
+#### Bug Fixes
+- (**history**) open the Last.fm history window on macOS 11 too - ([2a53bf9](https://github.com/tonioriol/scroblebler/commit/2a53bf9b548d4a6049a16de2750a254d95494922)) - Toni Oriol
+- (**history**) keep the app responsive while a player answers - ([2de2440](https://github.com/tonioriol/scroblebler/commit/2de24405586d618d910be64c1cc6f3483fc8b0f3)) - Toni Oriol
+- (**history**) finish long ListenBrainz imports through outages and new scrobbles - ([eaccdac](https://github.com/tonioriol/scroblebler/commit/eaccdac06ec05e1abbade93e61e037b90d07de9a)) - Toni Oriol
+- (**menu**) don't crash when VoiceOver presses the menu bar icon - ([27c115c](https://github.com/tonioriol/scroblebler/commit/27c115c39ffdb65a7f00200e5aa321a9ef51d16c)) - Toni Oriol
+
+- - -
+
 ## [v1.8.0](https://github.com/tonioriol/scroblebler/compare/ee6b3aba5dd7e6782487d3008fdf204d3b5e6227..v1.8.0) - 2026-12-31
 #### Features
 - (**history**) play songs again in Spotify - ([063857a](https://github.com/tonioriol/scroblebler/commit/063857ae9808f2c333c404b51fdee4303df6feb5)) - Toni Oriol
