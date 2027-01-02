@@ -297,5 +297,32 @@
                type="application/octet-stream"
                sparkle:edSignature="YX9DRvz9BjrCuy7Az2UN1zMFLQ8C4r70MXylIrCuoyAc8DQ7n3lMnq8JVnHswc2+N6gsSHIixd590+EGZS+HCA==" length="7027579" />
 </item>
+            <item>
+    <title>Scroblebler 1.9.0</title>
+    <pubDate>Sat, 02 Jan 2027 17:09:58 +0000</pubDate>
+    <sparkle:version>1.9.0</sparkle:version>
+    <sparkle:shortVersionString>1.9.0</sparkle:shortVersionString>
+    <sparkle:minimumSystemVersion>11.0</sparkle:minimumSystemVersion>
+    <description><![CDATA[<h3>Scroblebler 1.9.0</h3>
+<h4>Bug Fixes</h4>
+<ul>
+<li><b>history:</b> Open the Last.fm history window on macOS 11 too</li>
+<li><b>history:</b> Keep the app responsive while a player answers</li>
+<li><b>history:</b> Finish long ListenBrainz imports through outages and new scrobbles</li>
+<li><b>menu:</b> Don&#x27;t crash when VoiceOver presses the menu bar icon</li>
+</ul>
+<h4>Features</h4>
+<ul>
+<li><b>history:</b> Get the Last.fm history by just creating a ListenBrainz account</li>
+<li><b>history:</b> Guide to get Last.fm history through ListenBrainz</li>
+</ul>
+<h4>Miscellaneous Chores</h4>
+<ul>
+<li><b>version:</b> V1.9.0</li>
+</ul>]]></description>
+    <enclosure url="https://github.com/tonioriol/scroblebler/releases/download/v1.9.0/Scroblebler-v1.9.0.zip"
+               type="application/octet-stream"
+               sparkle:edSignature="4ys7g/nNwXCWrsN1n747Kq6RK1dXM6T4O4RrDU/ztgevr+KfZPFACMRtdBarGfcapuqaLya/WmNkr39xyIYYBw==" length="7113603" />
+</item>
     </channel>
 </rss>
