@@ -180,7 +180,7 @@ class Defaults: ObservableObject {
         }
     }
 
-    private func resetHistoryBackfill() {
+    func resetHistoryBackfill() {
         historyBackfillComplete = false
         historyBackfillLastSuccessAt = nil
     }

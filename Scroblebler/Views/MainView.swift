@@ -429,6 +429,14 @@ struct MainView: View {
 
                 BlacklistedTracksView()
                 MusicAppsView()
+                if defaults.credentials(for: .lastfm) != nil {
+                    LastFmHistoryView(
+                        canLoad: defaults.enabledServices.contains { $0.service == .listenbrainz },
+                        isLoading: isBackfillingHistory,
+                        hasFailed: defaults.historyBackfillLastError != nil,
+                        onLoad: loadHistoryAgain
+                    )
+                }
 
                 HStack {
                     Button("Report a Problem…") { ProblemReport.show() }
@@ -497,6 +505,14 @@ struct MainView: View {
         } catch {
             Logger.error("Background artwork/backfill failed: \(error)", log: Logger.ui)
         }
+    }
+
+    /// For plays ListenBrainz got from Last.fm after its history was already loaded here.
+    @MainActor
+    private func loadHistoryAgain() {
+        defaults.resetHistoryBackfill()
+        backfillTask = nil
+        startHistoryBackfillIfNeeded()
     }
 
     @MainActor
