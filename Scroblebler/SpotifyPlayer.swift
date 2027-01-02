@@ -51,7 +51,7 @@ enum SpotifyPlayer {
             return .searching
         }
 
-        _ = try HistoryPlay.run("""
+        _ = try await HistoryPlay.run("""
         tell application id "\(bundleIdentifier)" to play track "\(address)"
         """)
         return .playing

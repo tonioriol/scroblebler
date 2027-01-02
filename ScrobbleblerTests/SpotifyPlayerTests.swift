@@ -58,6 +58,17 @@ final class SpotifyPlayerTests: XCTestCase {
         XCTAssertNil(missing)
     }
 
+    func testTheAppKeepsRespondingWhileAPlayerAnswers() async throws {
+        let start = Date()
+        var responded: Date?
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { responded = Date() }
+
+        let answer = try await HistoryPlay.run("delay 3\nreturn \"SUCCESS\"")
+
+        XCTAssertEqual(answer, "SUCCESS")
+        XCTAssertLessThan(try XCTUnwrap(responded).timeIntervalSince(start), 2)
+    }
+
     private func listen(from app: String?, at time: Int = 1_700_000_000) -> Listen {
         .fromMediaPlayer(artist: "Radiohead", album: "OK Computer", track: "Karma Police", duration: 264, listenedAt: time, sourceBundle: app)
     }

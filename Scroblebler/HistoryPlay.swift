@@ -22,7 +22,7 @@ enum HistoryPlay {
         if try await player(for: listen) == SpotifyPlayer.bundleIdentifier {
             return try await SpotifyPlayer.play(listen)
         }
-        try playInAppleMusic(artist: listen.artist, track: listen.track)
+        try await playInAppleMusic(artist: listen.artist, track: listen.track)
         return .playing
     }
 
@@ -36,7 +36,7 @@ enum HistoryPlay {
         return try await ListenStore.shared.lastSource(among: players) ?? appleMusic
     }
 
-    private static func playInAppleMusic(artist: String, track: String) throws {
+    private static func playInAppleMusic(artist: String, track: String) async throws {
         Logger.info("🎵 MusicPlayer: Searching for track='\(track)' artist='\(artist)'", log: Logger.playback)
         
         // Escape single quotes in artist and track names for AppleScript
@@ -88,32 +88,48 @@ enum HistoryPlay {
         end tell
         """
         
-        if try run(script) == "NOT_FOUND" {
+        if try await run(script) == "NOT_FOUND" {
             throw PlaybackError.trackNotFound
         }
 
         Logger.info("✅ Playing track from Apple Music: \(artist) - \(track)", log: Logger.playback)
     }
 
-    /// Runs an AppleScript and returns its answer
-    static func run(_ script: String) throws -> String {
-        var error: NSDictionary?
-        guard let scriptObject = NSAppleScript(source: script) else {
-            throw PlaybackError.scriptExecutionFailed("Failed to create AppleScript")
+    /// Runs an AppleScript and returns its answer. In its own process, as NSAppleScript needs the main
+    /// thread and a player can take two minutes to answer, which froze the whole app.
+    nonisolated static func run(_ script: String) async throws -> String {
+        let process = Process()
+        let output = Pipe()
+        let errors = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        process.arguments = ["-e", script]
+        process.standardOutput = output
+        process.standardError = errors
+
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Swift.Error>) in
+            process.terminationHandler = { _ in continuation.resume() }
+            do {
+                try process.run()
+            } catch {
+                process.terminationHandler = nil
+                continuation.resume(throwing: error)
+            }
         }
-        
-        let result = scriptObject.executeAndReturnError(&error)
-        
-        if let error = error {
-            let errorMessage = error["NSAppleScriptErrorMessage"] as? String ?? "Unknown error"
-            Logger.error("AppleScript error: \(errorMessage)", log: Logger.playback)
-            
-            if errorMessage.contains("Music") && errorMessage.contains("not running") {
+
+        guard process.terminationStatus == 0 else {
+            let message = text(from: errors)
+            Logger.error("AppleScript error: \(message)", log: Logger.playback)
+
+            if message.contains("Music") && message.contains("not running") {
                 throw PlaybackError.musicNotRunning
             }
-            throw PlaybackError.scriptExecutionFailed(errorMessage)
+            throw PlaybackError.scriptExecutionFailed(message)
         }
-        
-        return result.stringValue ?? ""
+        return text(from: output)
+    }
+
+    nonisolated private static func text(from pipe: Pipe) -> String {
+        String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
